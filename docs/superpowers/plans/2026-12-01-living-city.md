@@ -39,8 +39,10 @@ tests, `unity` pipeline CLI.
 
 - People are about 2k triangles and cars about 3k (spec said ≤ 1.5k). Each model is merged into one mesh
   with one atlas material, so each agent is still one draw call; totals stay inside the draw-call budget.
-- The four city corners have no straight or right exit, so a lane with no other exit gets a left turn.
-  Without it those lanes would be dead ends, which the spec forbids.
+- Edge junctions (where straight ahead or the right-hand road does not exist) also allow a left turn from
+  the inner lane, and the four corners allow it from any lane. With right turns only, the counter-clockwise
+  ring around the city edge can be neither entered nor left (found by the connectivity test). A left turn
+  waits at the stop line while oncoming cars are near the intersection.
 - Right turns connect to every lane of the target direction; otherwise inner avenue lanes starting at the
   city edge would be unreachable.
 - At startup the city is seeded once anywhere 8–180 m from the player (behind the loading screen) so the
