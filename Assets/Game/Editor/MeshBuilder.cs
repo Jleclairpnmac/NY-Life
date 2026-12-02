@@ -1,0 +1,78 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace NycGame.EditorTools
+{
+    /// <summary>
+    /// Accumulates boxes and quads into one mesh with several submeshes. UVs are in world meters
+    /// divided by <c>uvScale</c>, so a texture covering <c>uvScale</c> meters tiles at true size.
+    /// </summary>
+    public class MeshBuilder
+    {
+        readonly List<Vector3> vertices = new List<Vector3>();
+        readonly List<Vector3> normals = new List<Vector3>();
+        readonly List<Vector2> uvs = new List<Vector2>();
+        readonly List<int>[] indices;
+
+        public MeshBuilder(int submeshCount)
+        {
+            indices = new List<int>[submeshCount];
+            for (int i = 0; i < submeshCount; i++) indices[i] = new List<int>();
+        }
+
+        public int VertexCount => vertices.Count;
+
+        /// <summary>Quad from four corners in counter-clockwise order as seen from the front.</summary>
+        public void AddQuad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, int submesh, float uvScale)
+        {
+            Vector3 normal = Vector3.Cross(b - a, d - a).normalized;
+            Vector3 uAxis = (b - a).normalized;
+            Vector3 vAxis = (d - a).normalized;
+            int start = vertices.Count;
+            foreach (var p in new[] { a, b, c, d })
+            {
+                vertices.Add(p);
+                normals.Add(normal);
+                uvs.Add(new Vector2(Vector3.Dot(p - a, uAxis), Vector3.Dot(p - a, vAxis)) / uvScale);
+            }
+            var list = indices[submesh];
+            list.Add(start); list.Add(start + 2); list.Add(start + 1);
+            list.Add(start); list.Add(start + 3); list.Add(start + 2);
+        }
+
+        public void AddBox(Vector3 center, Vector3 size, int submesh, float uvScale)
+        {
+            Vector3 h = size * 0.5f;
+            Vector3 p000 = center + new Vector3(-h.x, -h.y, -h.z);
+            Vector3 p100 = center + new Vector3(h.x, -h.y, -h.z);
+            Vector3 p010 = center + new Vector3(-h.x, h.y, -h.z);
+            Vector3 p110 = center + new Vector3(h.x, h.y, -h.z);
+            Vector3 p001 = center + new Vector3(-h.x, -h.y, h.z);
+            Vector3 p101 = center + new Vector3(h.x, -h.y, h.z);
+            Vector3 p011 = center + new Vector3(-h.x, h.y, h.z);
+            Vector3 p111 = center + new Vector3(h.x, h.y, h.z);
+
+            AddQuad(p100, p000, p010, p110, submesh, uvScale); // -Z
+            AddQuad(p001, p101, p111, p011, submesh, uvScale); // +Z
+            AddQuad(p000, p001, p011, p010, submesh, uvScale); // -X
+            AddQuad(p101, p100, p110, p111, submesh, uvScale); // +X
+            AddQuad(p010, p011, p111, p110, submesh, uvScale); // +Y
+            AddQuad(p000, p100, p101, p001, submesh, uvScale); // -Y
+        }
+
+        public Mesh Build(string name)
+        {
+            var mesh = new Mesh { name = name };
+            if (vertices.Count > 65000) mesh.indexFormat = IndexFormat.UInt32;
+            mesh.SetVertices(vertices);
+            mesh.SetNormals(normals);
+            mesh.SetUVs(0, uvs);
+            mesh.subMeshCount = indices.Length;
+            for (int i = 0; i < indices.Length; i++) mesh.SetTriangles(indices[i], i);
+            mesh.RecalculateTangents();
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+    }
+}
