@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using NycGame.City;
 using UnityEngine;
 
@@ -6,7 +6,7 @@ namespace NycGame.EditorTools
 {
     /// <summary>
     /// Low-cost distant city: the street grid continues for several blocks past the playable area,
-    /// filled with textured boxes and two landmark silhouettes. No colliders.
+    /// filled with textured boxes and the landmark towers from <see cref="LandmarkBuilder"/>. No colliders.
     /// </summary>
     public static class SkylineRing
     {
@@ -19,8 +19,15 @@ namespace NycGame.EditorTools
             parent.SetParent(root, false);
 
             var chunks = new Dictionary<int, MatMesh>();
-            var landmarkA = new Vector2Int(-2, grid.BlocksZ + 1);
-            var landmarkB = new Vector2Int(grid.BlocksX + 1, -2);
+            var landmarks = LandmarkBuilder.Placements(grid);
+            var landmarkBlocks = new HashSet<Vector2Int>();
+            var landmarkMesh = new MatMesh();
+            foreach (var p in landmarks)
+            {
+                if (p.kind != Landmark.OneWorldTrade) landmarkBlocks.Add(LandmarkBuilder.BlockOf(p, grid));
+                LandmarkBuilder.Build(p, landmarkMesh);
+            }
+            landmarkMesh.CreateObject("Landmarks", parent, $"{CityBuilder.MeshFolder}/Landmarks.asset");
             Mat[] farMats = { Mat.FarBrick, Mat.FarBrick, Mat.FarStone, Mat.FarGrey, Mat.FarGlass };
 
             for (int iz = -Rings; iz < grid.BlocksZ + Rings; iz++)
@@ -35,8 +42,7 @@ namespace NycGame.EditorTools
                 mm.Mass(Mat.Curb, Mat.Sidewalk, rect, 0f, HeroLayout.SidewalkTop, 1.5f, 3f);
                 var inner = new Rect(rect.xMin + 4.5f, rect.yMin + 4.5f, rect.width - 9f, rect.height - 9f);
 
-                if (new Vector2Int(ix, iz) == landmarkA) { DecoLandmark(mm, inner.center); continue; }
-                if (new Vector2Int(ix, iz) == landmarkB) { SpireLandmark(mm, inner.center); continue; }
+                if (landmarkBlocks.Contains(new Vector2Int(ix, iz))) continue;
 
                 foreach (var lot in CityGrid.SubdivideBlock(inner, rng, 22f, 48f))
                 {
@@ -58,37 +64,6 @@ namespace NycGame.EditorTools
 
             foreach (var kv in chunks)
                 kv.Value.CreateObject($"Ring_{kv.Key}", parent, $"{CityBuilder.MeshFolder}/Ring_{kv.Key}.asset");
-        }
-
-        /// <summary>Stepped Art Deco tower with a mast, Empire State style.</summary>
-        static void DecoLandmark(MatMesh mm, Vector2 c)
-        {
-            float y = HeroLayout.SidewalkTop;
-            (float w, float d, float top)[] tiers = { (70f, 55f, 25f), (44f, 34f, 320f), (32f, 24f, 345f), (20f, 16f, 372f) };
-            foreach (var t in tiers)
-            {
-                var r = new Rect(c.x - t.w / 2, c.y - t.d / 2, t.w, t.d);
-                mm.Mass(Mat.FarStone, Mat.Roof, r, y, t.top, 1f, 4f);
-                y = t.top;
-            }
-            mm[Mat.FarStone].AddCylinder(new Vector3(c.x, y, c.y), 4f, 30f, 12, 0, 2f, 4f);
-            mm[Mat.Steel].AddCylinder(new Vector3(c.x, y + 34f, c.y), 0.7f, 60f, 6, 0, 1f);
-        }
-
-        /// <summary>Tapering glass supertall with a spire, One World Trade style.</summary>
-        static void SpireLandmark(MatMesh mm, Vector2 c)
-        {
-            float y = HeroLayout.SidewalkTop;
-            mm.Mass(Mat.FarGrey, Mat.Roof, new Rect(c.x - 32f, c.y - 32f, 64f, 64f), y, 55f, 1f, 4f);
-            const int steps = 14;
-            for (int i = 0; i < steps; i++)
-            {
-                float t = i / (float)steps;
-                float s = Mathf.Lerp(60f, 26f, t);
-                float y0 = Mathf.Lerp(55f, 415f, t), y1 = Mathf.Lerp(55f, 415f, (i + 1) / (float)steps);
-                mm.Mass(Mat.FarGlass, Mat.Roof, new Rect(c.x - s / 2, c.y - s / 2, s, s), y0, y1, 1f, 4f);
-            }
-            mm[Mat.Steel].AddCylinder(new Vector3(c.x, 415f, c.y), 1.2f, 125f, 8, 0, 1f);
         }
     }
 }
