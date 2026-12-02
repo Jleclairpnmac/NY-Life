@@ -87,8 +87,39 @@ namespace NycGame.EditorTools
             var audio = new GameObject("AmbientAudio").AddComponent<AmbientAudio>();
             SerializedTools.Set(audio, "areaTracker", player.GetComponent<AreaTracker>());
 
+            BuildCityLife(layout, player.transform, furniture);
+
             RenderSettings.sun = sun;
             EditorSceneManager.SaveScene(scene, CityScene);
+        }
+
+        static void BuildCityLife(CityLayout layout, Transform player, StreetFurniture furniture)
+        {
+            var assets = LifeAssetBuilder.BuildAll();
+            var go = new GameObject("CityLife");
+            var life = go.AddComponent<NycGame.Life.CityLife>();
+            SerializedTools.Set(life, "layout", layout);
+            SerializedTools.Set(life, "player", player);
+            SerializedTools.Set(life, "peoplePrefabs", assets.people);
+            SerializedTools.Set(life, "signalBulbs", furniture.signalBulbs);
+            SerializedTools.Set(life, "steam", furniture.steam);
+
+            var so = new SerializedObject(life);
+            var models = so.FindProperty("carModels");
+            models.arraySize = assets.cars.Count;
+            for (int i = 0; i < assets.cars.Count; i++)
+            {
+                var element = models.GetArrayElementAtIndex(i);
+                element.FindPropertyRelative("prefab").objectReferenceValue = assets.cars[i].prefab;
+                element.FindPropertyRelative("length").floatValue = assets.cars[i].length;
+                element.FindPropertyRelative("weight").floatValue = assets.cars[i].weight;
+            }
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            var pigeons = new GameObject("Pigeons").AddComponent<NycGame.Life.PigeonFlocks>();
+            SerializedTools.Set(pigeons, "life", life);
+            SerializedTools.Set(pigeons, "player", player);
+            SerializedTools.Set(pigeons, "pigeonPrefab", assets.pigeon);
         }
 
         static void BuildPenthouseScene()

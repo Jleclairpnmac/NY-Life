@@ -203,8 +203,8 @@ namespace NycGame.EditorTools
             Place(Prop.Hydrant, new Vector3(rect.xMin + 7f, y, rect.yMin + 0.6f), (float)rng.NextDouble() * 360f, group);
             Place(Prop.Hydrant, new Vector3(rect.xMax - 0.6f, y, rect.yMax - 9f), (float)rng.NextDouble() * 360f, group);
             // Trash cans hug the curb so the walking lines (1.9 m and 2.6 m in) stay clear.
-            Place(Prop.TrashCan, new Vector3(rect.xMax - 2.2f, y, rect.yMin + 0.8f), (float)rng.NextDouble() * 360f, group);
-            Place(Prop.TrashCan, new Vector3(rect.xMin + 0.8f, y, rect.yMax - 2.2f), (float)rng.NextDouble() * 360f, group);
+            Place(Prop.TrashCan, new Vector3(rect.xMax - 4f, y, rect.yMin + 0.8f), (float)rng.NextDouble() * 360f, group);
+            Place(Prop.TrashCan, new Vector3(rect.xMin + 0.8f, y, rect.yMax - 4f), (float)rng.NextDouble() * 360f, group);
 
             if (hero)
             {
