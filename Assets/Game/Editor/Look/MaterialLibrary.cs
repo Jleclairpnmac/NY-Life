@@ -24,6 +24,8 @@ namespace NycGame.EditorTools
         RoadPaintYellow, SafetyOrange, SafetyWhite,
         // Landmarks
         Limestone, StainlessCrown, CrownLight, SpireLight,
+        // Facade detail
+        InteriorWindow, SignBoard, Mural, Gate, Awning0, Awning1, Awning2, Awning3, Awning4, Awning5,
     }
 
     /// <summary>
@@ -191,12 +193,37 @@ namespace NycGame.EditorTools
                     m = Solid(Color.white, 0.5f);
                     m.SetColor("_EmissionColor", Color.white * 3f);
                     break;
+
+                case Mat.InteriorWindow:
+                    m = new Material(Shader.Find("NycGame/InteriorWindow"));
+                    m.SetTexture("_Rooms", InteriorAtlas.Rooms());
+                    m.SetTexture("_Palette", InteriorAtlas.Palette());
+                    break;
+                case Mat.SignBoard:
+                {
+                    var signs = InteriorAtlas.Signs();
+                    m = Solid(Color.white, 0.3f);
+                    m.SetTexture("_BaseMap", signs);
+                    Emit(m, signs, Color.white, 0.9f);
+                    break;
+                }
+                case Mat.Mural:
+                    m = Solid(Color.white, 0.1f);
+                    m.SetTexture("_BaseMap", InteriorAtlas.Murals());
+                    break;
+                case Mat.Gate: m = Solid(new Color(0.42f, 0.43f, 0.44f), 0.35f, 0.6f); break;
+                case Mat.Awning0: m = Solid(new Color(0.12f, 0.28f, 0.16f), 0.15f); break;
+                case Mat.Awning1: m = Solid(new Color(0.45f, 0.08f, 0.07f), 0.15f); break;
+                case Mat.Awning2: m = Solid(new Color(0.08f, 0.12f, 0.3f), 0.15f); break;
+                case Mat.Awning3: m = Solid(new Color(0.06f, 0.06f, 0.06f), 0.15f); break;
+                case Mat.Awning4: m = Solid(new Color(0.55f, 0.36f, 0.08f), 0.15f); break;
+                case Mat.Awning5: m = Solid(new Color(0.32f, 0.1f, 0.22f), 0.15f); break;
                 default: m = Solid(Color.magenta, 0.5f); break;
             }
 
             m.name = id.ToString();
             m.enableInstancing = true;
-            Finish(m);
+            if (m.shader.name == "Universal Render Pipeline/Lit") Finish(m);
             Directory.CreateDirectory(MaterialFolder);
             AssetDatabase.CreateAsset(m, $"{MaterialFolder}/{id}.mat");
             return m;

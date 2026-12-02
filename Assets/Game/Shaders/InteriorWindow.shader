@@ -134,7 +134,7 @@ Shader "NycGame/InteriorWindow"
                 float3 viewTS = float3(dot(-V, T), dot(-V, B), dot(-V, N));
 
                 half3 tint = lit == 2 ? half3(0.6, 0.7, 0.85) : PaletteColor(room, 3);
-                half3 light = lit > 0 ? tint * _LitStrength : SampleSH(N) * 0.5 + 0.03;
+                half3 light = lit > 0 ? tint * _LitStrength : SampleSH(N) * 0.2 + 0.015;
 
                 half3 inside;
                 #if defined(_INTERIOR_OFF)
@@ -162,7 +162,7 @@ Shader "NycGame/InteriorWindow"
                 }
 
                 half NoV = saturate(dot(N, V));
-                half fresnel = 0.06 + 0.7 * pow(1 - NoV, 4);
+                half fresnel = 0.12 + 0.7 * pow(1 - NoV, 4);
                 half3 reflection = GlossyEnvironmentReflection(reflect(-V, N), 0.08, 1);
                 float3 H = normalize(mainLight.direction + V);
                 half3 spec = mainLight.color * pow(saturate(dot(N, H)), 200) * 0.8;

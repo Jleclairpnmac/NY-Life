@@ -9,7 +9,7 @@ namespace NycGame.EditorTools
     public static class CityBuilder
     {
         public const string MeshFolder = MaterialLibrary.GeneratedRoot + "/Meshes/City";
-        const float LodDetail = 0.25f;
+        const float LodProps = 0.25f, LodDetail = 0.08f;
 
         public static void Build(CityLayout layout, Transform root)
         {
@@ -78,17 +78,21 @@ namespace NycGame.EditorTools
             BuildingPlanner.ComputeNeighbors(plans);
 
             var detail = new MatMesh();
+            var props = new MatMesh();
             var far = new MatMesh();
             var colliders = new GameObject("Colliders").transform;
             colliders.SetParent(block.transform, false);
-            foreach (var plan in plans) BuildingBuilder.Build(plan, detail, far, colliders);
+            foreach (var plan in plans) BuildingBuilder.Build(plan, detail, props, far, colliders);
 
             var detailGo = detail.CreateObject("Detail", block.transform, $"{MeshFolder}/Block_{ix}_{iz}_detail.asset");
+            var propsGo = props.CreateObject("Props", block.transform, $"{MeshFolder}/Block_{ix}_{iz}_props.asset");
             var farGo = far.CreateObject("Far", block.transform, $"{MeshFolder}/Block_{ix}_{iz}_far.asset");
+            var detailR = detailGo.GetComponent<MeshRenderer>();
             var lod = block.AddComponent<LODGroup>();
             lod.SetLODs(new[]
             {
-                new LOD(LodDetail, new Renderer[] { detailGo.GetComponent<MeshRenderer>() }),
+                new LOD(LodProps, new Renderer[] { detailR, propsGo.GetComponent<MeshRenderer>() }),
+                new LOD(LodDetail, new Renderer[] { detailR }),
                 new LOD(0f, new Renderer[] { farGo.GetComponent<MeshRenderer>() }),
             });
             lod.RecalculateBounds();

@@ -167,6 +167,13 @@ namespace NycGame.EditorTools
             existing.SetNormals(mesh.normals);
             existing.SetTangents(mesh.tangents);
             existing.SetUVs(0, mesh.uv);
+            if (mesh.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.TexCoord2))
+            {
+                var data = new List<Vector4>();
+                mesh.GetUVs(2, data);
+                existing.SetUVs(2, data);
+            }
+            if (mesh.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.Color)) existing.SetColors(mesh.colors);
             existing.subMeshCount = mesh.subMeshCount;
             for (int i = 0; i < mesh.subMeshCount; i++) existing.SetTriangles(mesh.GetTriangles(i), i);
             existing.RecalculateBounds();

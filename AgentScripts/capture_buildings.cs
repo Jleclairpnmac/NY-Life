@@ -19,6 +19,8 @@ var views = new (string name, Vector3 pos, Vector3 look)[]
     ("b2_facade", new Vector3(300f, 1.7f, 252f), new Vector3(330f, 10f, 275f)),
     ("b3_avenue_up", new Vector3(415f, 1.7f, 200f), new Vector3(470f, 60f, 260f)),
     ("b4_skyline", new Vector3(415f, 230f, 310f), new Vector3(200f, 80f, 150f)),
+    ("b5_roofs", new Vector3(255f, 75f, 245f), new Vector3(300f, 15f, 320f)),
+    ("b6_walkups", new Vector3(240f, 6f, 252f), new Vector3(200f, 18f, 275f)),
 };
 var rt = new RenderTexture(1280, 720, 24, RenderTextureFormat.ARGB32);
 var tex = new Texture2D(1280, 720, TextureFormat.RGB24, false);

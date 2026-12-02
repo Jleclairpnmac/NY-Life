@@ -124,7 +124,7 @@ namespace NycGame.EditorTools
             plan.masses.Add(new MassPlan(L.PodiumRect, LobbyTop, L.PodiumHeight));
             plan.masses.Add(new MassPlan(L.ShaftRect, L.PodiumHeight, L.ShaftTop));
             plan.masses.Add(new MassPlan(L.TierRect, L.ShaftTop, L.PenthouseFloor));
-            BuildingBuilder.Build(plan, mm, new MatMesh(), colliders);
+            BuildingBuilder.Build(plan, mm, mm, new MatMesh(), colliders);
 
             // Art Deco corner piers on the shaft.
             var s = L.ShaftRect;

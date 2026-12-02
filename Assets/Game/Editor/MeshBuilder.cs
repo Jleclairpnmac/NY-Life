@@ -64,6 +64,41 @@ namespace NycGame.EditorTools
             list.Add(start); list.Add(start + 2); list.Add(start + 3);
         }
 
+        /// <summary>Appends prebuilt geometry transformed by <paramref name="m"/> (normals by its inverse transpose).</summary>
+        public void AddTransformed(Vector3[] v, Vector3[] n, Vector2[] uv, int[] triangles, Matrix4x4 m, int submesh)
+        {
+            var normalMatrix = m.inverse.transpose;
+            int start = vertices.Count;
+            for (int i = 0; i < v.Length; i++)
+            {
+                vertices.Add(m.MultiplyPoint3x4(v[i]));
+                normals.Add(normalMatrix.MultiplyVector(n[i]).normalized);
+                uvs.Add(uv[i]);
+                data.Add(Vector4.zero);
+            }
+            var list = indices[submesh];
+            bool flip = m.determinant < 0f;
+            for (int i = 0; i < triangles.Length; i += 3)
+            {
+                list.Add(start + triangles[i]);
+                list.Add(start + triangles[flip ? i + 2 : i + 1]);
+                list.Add(start + triangles[flip ? i + 1 : i + 2]);
+            }
+        }
+
+        /// <summary>Box with arbitrary orthonormal axes; <paramref name="z"/> must equal Cross(x, y).</summary>
+        public void AddOrientedBox(Vector3 center, Vector3 x, Vector3 y, Vector3 z, Vector3 size, int submesh, float uvScale)
+        {
+            Vector3 hx = x * size.x * 0.5f, hy = y * size.y * 0.5f, hz = z * size.z * 0.5f;
+            Vector3 P(int i, int j, int k) => center + (i == 0 ? -hx : hx) + (j == 0 ? -hy : hy) + (k == 0 ? -hz : hz);
+            AddQuad(P(1, 0, 0), P(0, 0, 0), P(0, 1, 0), P(1, 1, 0), submesh, uvScale);
+            AddQuad(P(0, 0, 1), P(1, 0, 1), P(1, 1, 1), P(0, 1, 1), submesh, uvScale);
+            AddQuad(P(0, 0, 0), P(0, 0, 1), P(0, 1, 1), P(0, 1, 0), submesh, uvScale);
+            AddQuad(P(1, 0, 1), P(1, 0, 0), P(1, 1, 0), P(1, 1, 1), submesh, uvScale);
+            AddQuad(P(0, 1, 0), P(0, 1, 1), P(1, 1, 1), P(1, 1, 0), submesh, uvScale);
+            AddQuad(P(0, 0, 0), P(1, 0, 0), P(1, 0, 1), P(0, 0, 1), submesh, uvScale);
+        }
+
         /// <summary>Front normal of a clockwise quad; falls back to the diagonals when two corners coincide (wedges, cone tips).</summary>
         static Vector3 QuadNormal(Vector3 a, Vector3 b, Vector3 c, Vector3 d)
         {
