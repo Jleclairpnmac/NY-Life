@@ -77,6 +77,8 @@ namespace NycGame.EditorTools
             CityBuilder.Build(layout, world);
             SkylineRing.Build(layout.CreateGrid(), layout.seed, world);
             HeroTowerBuilder.Build(world);
+            var network = NycGame.Life.RoadNetwork.Build(layout.CreateGrid(), layout.sidewalkWidth);
+            var furniture = StreetFurnitureBuilder.Build(network, world, layout.seed);
 
             var player = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(SuitedManBuilder.PrefabPath));
             player.transform.SetPositionAndRotation(HeroLayout.PlayerSpawn, Quaternion.identity);

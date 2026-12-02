@@ -20,6 +20,8 @@ namespace NycGame.EditorTools
         Marble, MarbleDark, Parquet, Plaster, Leather, Bronze, Gold, ClearGlass, BrushedSteel, Black, LampGlow, WarmLight,
         // Character
         Suit, Shirt, Tie, Skin, Hair, Shoes,
+        // Street furniture
+        RoadPaintYellow, SafetyOrange, SafetyWhite,
     }
 
     /// <summary>
@@ -172,6 +174,10 @@ namespace NycGame.EditorTools
                 case Mat.Skin: m = Solid(p.skin, 0.35f); break;
                 case Mat.Hair: m = Solid(p.hair, 0.3f); break;
                 case Mat.Shoes: m = Solid(p.shoes, 0.85f); break;
+
+                case Mat.RoadPaintYellow: m = Solid(new Color(0.93f, 0.72f, 0.18f), 0.35f); break;
+                case Mat.SafetyOrange: m = Solid(new Color(0.95f, 0.38f, 0.06f), 0.45f); break;
+                case Mat.SafetyWhite: m = Solid(new Color(0.92f, 0.92f, 0.9f), 0.45f); break;
                 default: m = Solid(Color.magenta, 0.5f); break;
             }
 

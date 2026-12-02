@@ -26,7 +26,6 @@ namespace NycGame.EditorTools
             for (int ix = 0; ix < grid.BlocksX; ix++)
                 BuildBlock(layout, grid, ix, iz, blocksRoot, propsRoot, rng);
 
-            BuildMarkings(grid, root);
             BuildBoundary(grid, root);
         }
 
@@ -203,8 +202,9 @@ namespace NycGame.EditorTools
             // Hydrants and trash cans near corners.
             Place(Prop.Hydrant, new Vector3(rect.xMin + 7f, y, rect.yMin + 0.6f), (float)rng.NextDouble() * 360f, group);
             Place(Prop.Hydrant, new Vector3(rect.xMax - 0.6f, y, rect.yMax - 9f), (float)rng.NextDouble() * 360f, group);
-            Place(Prop.TrashCan, new Vector3(rect.xMax - 2.2f, y, rect.yMin + 1.2f), (float)rng.NextDouble() * 360f, group);
-            Place(Prop.TrashCan, new Vector3(rect.xMin + 1.2f, y, rect.yMax - 2.2f), (float)rng.NextDouble() * 360f, group);
+            // Trash cans hug the curb so the walking lines (1.9 m and 2.6 m in) stay clear.
+            Place(Prop.TrashCan, new Vector3(rect.xMax - 2.2f, y, rect.yMin + 0.8f), (float)rng.NextDouble() * 360f, group);
+            Place(Prop.TrashCan, new Vector3(rect.xMin + 0.8f, y, rect.yMax - 2.2f), (float)rng.NextDouble() * 360f, group);
 
             if (hero)
             {
@@ -223,70 +223,6 @@ namespace NycGame.EditorTools
         {
             var go = (GameObject)PrefabUtility.InstantiatePrefab(PropLibrary.Get(prop), parent);
             go.transform.SetPositionAndRotation(pos, Quaternion.Euler(0f, yaw, 0f));
-        }
-
-        // ---------------- markings ----------------
-
-        static void BuildMarkings(CityGrid grid, Transform root)
-        {
-            const float y = 0.025f;
-            float pitchX = grid.BlockX + grid.AvenueWidth, pitchZ = grid.BlockZ + grid.StreetWidth;
-            var chunks = new Dictionary<Vector2Int, MatMesh>();
-
-            void Paint(float x0, float z0, float x1, float z1)
-            {
-                var key = new Vector2Int(Mathf.FloorToInt((x0 + x1) * 0.5f / pitchX), Mathf.FloorToInt((z0 + z1) * 0.5f / pitchZ));
-                if (!chunks.TryGetValue(key, out var mm)) chunks[key] = mm = new MatMesh();
-                mm.Quad(Mat.RoadPaint, new Vector3(x0, y, z0), new Vector3(x0, y, z1), new Vector3(x1, y, z1), new Vector3(x1, y, z0), 2f);
-            }
-
-            var size = grid.TotalSize;
-            // Avenues: crosswalks at each block corner, stop lines, dashed lane lines.
-            for (int i = 0; i <= grid.BlocksX; i++)
-            {
-                float ax0 = i * pitchX, ax1 = ax0 + grid.AvenueWidth, axc = (ax0 + ax1) / 2f;
-                for (int j = 0; j < grid.BlocksZ; j++)
-                {
-                    float z0 = j * pitchZ + grid.StreetWidth, z1 = (j + 1) * pitchZ;
-                    for (float x = ax0 + 0.9f; x < ax1 - 0.9f; x += 1.2f)
-                    {
-                        Paint(x, z0 + 0.3f, x + 0.6f, z0 + 4.2f);
-                        Paint(x, z1 - 4.2f, x + 0.6f, z1 - 0.3f);
-                    }
-                    Paint(ax0 + 0.5f, z0 + 5f, ax1 - 0.5f, z0 + 5.4f);
-                    Paint(ax0 + 0.5f, z1 - 5.4f, ax1 - 0.5f, z1 - 5f);
-                    foreach (float lx in new[] { axc - 9f, axc - 3f, axc + 3f, axc + 9f })
-                        for (float z = z0 + 8f; z < z1 - 11f; z += 9f)
-                            Paint(lx - 0.075f, z, lx + 0.075f, z + 3f);
-                }
-            }
-            // Cross streets: crosswalks at each block corner and a dashed center line.
-            for (int j = 0; j <= grid.BlocksZ; j++)
-            {
-                float sz0 = j * pitchZ, sz1 = sz0 + grid.StreetWidth, szc = (sz0 + sz1) / 2f;
-                for (int i = 0; i < grid.BlocksX; i++)
-                {
-                    float x0 = i * pitchX + grid.AvenueWidth, x1 = (i + 1) * pitchX;
-                    for (float z = sz0 + 0.9f; z < sz1 - 0.9f; z += 1.2f)
-                    {
-                        Paint(x0 + 0.3f, z, x0 + 4.2f, z + 0.6f);
-                        Paint(x1 - 4.2f, z, x1 - 0.3f, z + 0.6f);
-                    }
-                    for (float x = x0 + 8f; x < x1 - 11f; x += 9f)
-                        Paint(x, szc - 0.075f, x + 3f, szc + 0.075f);
-                }
-            }
-
-            var markingsRoot = new GameObject("RoadMarkings").transform;
-            markingsRoot.SetParent(root, false);
-            foreach (var kv in chunks)
-            {
-                var go = kv.Value.CreateObject($"Markings_{kv.Key.x}_{kv.Key.y}", markingsRoot, $"{MeshFolder}/Markings_{kv.Key.x}_{kv.Key.y}.asset", castShadows: false);
-                go.GetComponent<MeshRenderer>().receiveShadows = true;
-                var lod = go.AddComponent<LODGroup>();
-                lod.SetLODs(new[] { new LOD(0.12f, new Renderer[] { go.GetComponent<MeshRenderer>() }) });
-                lod.RecalculateBounds();
-            }
         }
 
         // ---------------- boundary ----------------
