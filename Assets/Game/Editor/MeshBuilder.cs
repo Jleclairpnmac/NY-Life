@@ -26,9 +26,11 @@ namespace NycGame.EditorTools
         /// <summary>Quad from four corners in clockwise order as seen from the front.</summary>
         public void AddQuad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, int submesh, float uvScale)
         {
-            Vector3 normal = Vector3.Cross(b - a, d - a).normalized;
+            Vector3 normal = QuadNormal(a, b, c, d);
             Vector3 uAxis = (b - a).normalized;
             Vector3 vAxis = (d - a).normalized;
+            if (vAxis == Vector3.zero) vAxis = Vector3.Cross(normal, uAxis);
+            if (uAxis == Vector3.zero) uAxis = Vector3.Cross(vAxis, normal);
             int start = vertices.Count;
             foreach (var p in new[] { a, b, c, d })
             {
@@ -44,7 +46,7 @@ namespace NycGame.EditorTools
         /// <summary>Quad with explicit UVs: <paramref name="uvA"/> at corner a, <paramref name="uvC"/> at corner c.</summary>
         public void AddQuad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, int submesh, Vector2 uvA, Vector2 uvC)
         {
-            Vector3 normal = Vector3.Cross(b - a, d - a).normalized;
+            Vector3 normal = QuadNormal(a, b, c, d);
             int start = vertices.Count;
             vertices.Add(a); vertices.Add(b); vertices.Add(c); vertices.Add(d);
             for (int i = 0; i < 4; i++) normals.Add(normal);
@@ -52,6 +54,14 @@ namespace NycGame.EditorTools
             var list = indices[submesh];
             list.Add(start); list.Add(start + 1); list.Add(start + 2);
             list.Add(start); list.Add(start + 2); list.Add(start + 3);
+        }
+
+        /// <summary>Front normal of a clockwise quad; falls back to the diagonals when two corners coincide (wedges, cone tips).</summary>
+        static Vector3 QuadNormal(Vector3 a, Vector3 b, Vector3 c, Vector3 d)
+        {
+            Vector3 n = Vector3.Cross(b - a, d - a);
+            if (n.sqrMagnitude < 1e-12f) n = Vector3.Cross(c - a, d - b);
+            return n.normalized;
         }
 
         /// <summary>Faceted open cylinder standing on <paramref name="baseCenter"/>, optionally with a cone roof.</summary>

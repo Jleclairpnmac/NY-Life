@@ -65,5 +65,23 @@ namespace NycGame.Tests
             }
             Object.DestroyImmediate(mesh);
         }
+
+        [Test]
+        public void WedgeQuadsWithRepeatedCorner_HaveValidNormalsAndUVs()
+        {
+            var mb = new MeshBuilder(1);
+            var c = new Vector3(2f, 0f, 3f);
+            mb.AddQuad(c, c + new Vector3(0f, 0f, 1f), c + new Vector3(1f, 0f, 0f), c, 0, 1f);
+            mb.AddQuad(Vector3.zero, Vector3.right, Vector3.up, Vector3.up, 0, 1f);
+            var mesh = mb.Build("wedges");
+            foreach (var n in mesh.normals)
+            {
+                Assert.IsFalse(float.IsNaN(n.x) || float.IsNaN(n.y) || float.IsNaN(n.z), "normal is NaN");
+                Assert.AreEqual(1f, n.magnitude, 0.001f);
+            }
+            Assert.Greater(mesh.normals[0].y, 0.99f, "manhole-style wedge should face up");
+            foreach (var uv in mesh.uv) Assert.IsFalse(float.IsNaN(uv.x) || float.IsNaN(uv.y), "uv is NaN");
+            Object.DestroyImmediate(mesh);
+        }
     }
 }
