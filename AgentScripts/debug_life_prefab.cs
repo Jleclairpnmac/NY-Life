@@ -1,0 +1,16 @@
+var sb = new System.Text.StringBuilder();
+string p = "Assets/Game/Generated/Life/Cars/Car_Sedan_A_Black.prefab";
+var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<UnityEngine.GameObject>(p);
+var mf = prefab.GetComponent<UnityEngine.MeshFilter>();
+sb.AppendLine($"before mesh={(mf.sharedMesh != null)}");
+var so = new UnityEditor.SerializedObject(mf);
+var prop = so.FindProperty("m_Mesh");
+sb.AppendLine($"serialized ref value={(prop.objectReferenceValue != null)}");
+UnityEditor.AssetDatabase.ImportAsset(p, UnityEditor.ImportAssetOptions.ForceUpdate);
+prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<UnityEngine.GameObject>(p);
+mf = prefab.GetComponent<UnityEngine.MeshFilter>();
+sb.AppendLine($"after reimport mesh={(mf.sharedMesh != null)}");
+var mesh = UnityEditor.AssetDatabase.LoadAssetAtPath<UnityEngine.Mesh>("Assets/Game/Generated/Life/Meshes/Sedan_A.asset");
+UnityEditor.AssetDatabase.TryGetGUIDAndLocalFileIdentifier(mesh, out string g, out long id);
+sb.AppendLine($"mesh guid={g} localId={id} verts={mesh.vertexCount}");
+return sb.ToString();
