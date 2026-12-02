@@ -1,7 +1,9 @@
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using NycGame.Audio;
 using NycGame.City;
+using NycGame.Look;
 using NycGame.Player;
 using NycGame.UI;
 using NycGame.World;
@@ -70,10 +72,12 @@ namespace NycGame.EditorTools
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var sun = SetupLighting();
-            CreateVolume();
+            var volume = CreateVolume();
 
             var world = new GameObject("World").transform;
             var layout = Layout;
+            var cityProbes = LookSetup.Apply(world, MaterialLibrary.Palette, HorizonColor, volume.sharedProfile, layout.CreateGrid());
+            EditorUtility.SetDirty(volume.sharedProfile);
             var assets = LifeAssetBuilder.BuildAll();
             var shopInteriors = CityBuilder.Build(layout, world, assets.people);
             SkylineRing.Build(layout.CreateGrid(), layout.seed, world);
@@ -83,7 +87,7 @@ namespace NycGame.EditorTools
 
             var player = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(SuitedManBuilder.PrefabPath));
             player.transform.SetPositionAndRotation(HeroLayout.PlayerSpawn, Quaternion.identity);
-            CreateCameraRig(player);
+            var camera = CreateCameraRig(player);
 
             var audio = new GameObject("AmbientAudio").AddComponent<AmbientAudio>();
             SerializedTools.Set(audio, "areaTracker", player.GetComponent<AreaTracker>());
@@ -93,6 +97,12 @@ namespace NycGame.EditorTools
             var streamer = new GameObject("ShopInteriorStreamer").AddComponent<ShopInteriorStreamer>();
             streamer.player = player.transform;
             streamer.interiors = shopInteriors.ToArray();
+
+            var look = camera.AddComponent<QualityLook>();
+            look.volume = volume;
+            look.cityProbes = cityProbes;
+            look.shopLights = shopInteriors.SelectMany(s => s.GetComponentsInChildren<Light>(true)).ToArray();
+            look.shopProbes = shopInteriors.SelectMany(s => s.GetComponentsInChildren<ReflectionProbe>(true)).ToArray();
 
             RenderSettings.sun = sun;
             EditorSceneManager.SaveScene(scene, CityScene);
@@ -221,10 +231,6 @@ namespace NycGame.EditorTools
             RenderSettings.ambientIntensity = 1.05f;
             RenderSettings.defaultReflectionMode = DefaultReflectionMode.Skybox;
             RenderSettings.reflectionIntensity = 1f;
-            RenderSettings.fog = true;
-            RenderSettings.fogMode = FogMode.Exponential;
-            RenderSettings.fogDensity = 0.0006f;
-            RenderSettings.fogColor = Color.Lerp(HorizonColor, palette.sun, 0.4f) * 0.8f;
             return sun;
         }
 
@@ -310,7 +316,7 @@ namespace NycGame.EditorTools
             importer.SaveAndReimport();
         }
 
-        static void CreateVolume()
+        static Volume CreateVolume()
         {
             string path = $"{SettingsFolder}/PostProcess.asset";
             AssetDatabase.DeleteAsset(path);
@@ -319,10 +325,7 @@ namespace NycGame.EditorTools
 
             var tone = profile.Add<Tonemapping>(true);
             tone.mode.Override(TonemappingMode.ACES);
-            var bloom = profile.Add<Bloom>(true);
-            bloom.threshold.Override(0.95f);
-            bloom.intensity.Override(0.75f);
-            bloom.scatter.Override(0.65f);
+            profile.Add<Bloom>(true);
             var color = profile.Add<ColorAdjustments>(true);
             color.postExposure.Override(0.35f);
             color.contrast.Override(12f);
@@ -340,9 +343,10 @@ namespace NycGame.EditorTools
             var volume = go.AddComponent<Volume>();
             volume.isGlobal = true;
             volume.sharedProfile = profile;
+            return volume;
         }
 
-        static void CreateCameraRig(GameObject player)
+        static GameObject CreateCameraRig(GameObject player)
         {
             var camGo = new GameObject("Main Camera");
             camGo.tag = "MainCamera";
@@ -383,6 +387,7 @@ namespace NycGame.EditorTools
             var zoom = vcamGo.AddComponent<CameraZoom>();
             SerializedTools.Set(zoom, "follow", follow);
             SerializedTools.Set(zoom, "areaTracker", player.GetComponent<AreaTracker>());
+            return camGo;
         }
 
         // ---------------- project settings ----------------
@@ -427,7 +432,7 @@ namespace NycGame.EditorTools
             while (levels.arraySize < 3) levels.InsertArrayElementAtIndex(levels.arraySize - 1);
             while (levels.arraySize > 3) levels.DeleteArrayElementAtIndex(levels.arraySize - 1);
 
-            var tiers = new[] { ("Low", low, 0.7f), ("Medium", medium, 1.0f), ("High", high, 1.6f) };
+            var tiers = new[] { ("Low", low, QualityLook.LodBias[0]), ("Medium", medium, QualityLook.LodBias[1]), ("High", high, QualityLook.LodBias[2]) };
             for (int i = 0; i < 3; i++)
             {
                 var level = levels.GetArrayElementAtIndex(i);
