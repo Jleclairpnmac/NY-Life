@@ -26,6 +26,8 @@ namespace NycGame.EditorTools
         Limestone, StainlessCrown, CrownLight, SpireLight,
         // Facade detail
         InteriorWindow, SignBoard, Mural, Gate, Awning0, Awning1, Awning2, Awning3, Awning4, Awning5,
+        // Distant skyline (shader-driven)
+        FarFacade, AviationLight,
     }
 
     /// <summary>
@@ -218,6 +220,11 @@ namespace NycGame.EditorTools
                 case Mat.Awning3: m = Solid(new Color(0.06f, 0.06f, 0.06f), 0.15f); break;
                 case Mat.Awning4: m = Solid(new Color(0.55f, 0.36f, 0.08f), 0.15f); break;
                 case Mat.Awning5: m = Solid(new Color(0.32f, 0.1f, 0.22f), 0.15f); break;
+                case Mat.FarFacade:
+                    m = new Material(Shader.Find("NycGame/FarFacade"));
+                    m.SetColor("_LitColor", p.windowGlow * 0.9f);
+                    break;
+                case Mat.AviationLight: m = new Material(Shader.Find("NycGame/AviationLight")); break;
                 default: m = Solid(Color.magenta, 0.5f); break;
             }
 

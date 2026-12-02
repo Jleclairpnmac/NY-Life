@@ -14,8 +14,17 @@ namespace NycGame.EditorTools
         readonly List<Vector3> normals = new List<Vector3>();
         readonly List<Vector2> uvs = new List<Vector2>();
         readonly List<Vector4> data = new List<Vector4>();
-        bool hasData;
+        readonly List<Color> colors = new List<Color>();
+        bool hasData, hasColor;
+        Color color = Color.white;
         readonly List<int>[] indices;
+
+        /// <summary>Vertex colour given to every vertex added from now on.</summary>
+        public Color Color
+        {
+            get => color;
+            set { color = value; if (value != Color.white) hasColor = true; }
+        }
 
         public MeshBuilder(int submeshCount)
         {
@@ -40,6 +49,7 @@ namespace NycGame.EditorTools
                 normals.Add(normal);
                 uvs.Add(new Vector2(Vector3.Dot(p - a, uAxis), Vector3.Dot(p - a, vAxis)) / uvScale);
                 data.Add(Vector4.zero);
+                colors.Add(color);
             }
             var list = indices[submesh];
             list.Add(start); list.Add(start + 1); list.Add(start + 2);
@@ -56,7 +66,7 @@ namespace NycGame.EditorTools
             Vector3 normal = QuadNormal(a, b, c, d);
             int start = vertices.Count;
             vertices.Add(a); vertices.Add(b); vertices.Add(c); vertices.Add(d);
-            for (int i = 0; i < 4; i++) { normals.Add(normal); data.Add(value); }
+            for (int i = 0; i < 4; i++) { normals.Add(normal); data.Add(value); colors.Add(color); }
             if (value != Vector4.zero) hasData = true;
             uvs.Add(uvA); uvs.Add(new Vector2(uvC.x, uvA.y)); uvs.Add(uvC); uvs.Add(new Vector2(uvA.x, uvC.y));
             var list = indices[submesh];
@@ -75,6 +85,7 @@ namespace NycGame.EditorTools
                 normals.Add(normalMatrix.MultiplyVector(n[i]).normalized);
                 uvs.Add(uv[i]);
                 data.Add(Vector4.zero);
+                colors.Add(color);
             }
             var list = indices[submesh];
             bool flip = m.determinant < 0f;
@@ -153,6 +164,7 @@ namespace NycGame.EditorTools
             mesh.SetNormals(normals);
             mesh.SetUVs(0, uvs);
             if (hasData) mesh.SetUVs(2, data);
+            if (hasColor) mesh.SetColors(colors);
             mesh.subMeshCount = indices.Length;
             for (int i = 0; i < indices.Length; i++) mesh.SetTriangles(indices[i], i);
             mesh.RecalculateTangents();

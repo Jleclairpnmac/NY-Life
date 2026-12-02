@@ -48,6 +48,17 @@ namespace NycGame.EditorTools
             Quad(top, p00 + hi, p01 + hi, p11 + hi, p10 + hi, topUv);
         }
 
+        /// <summary><see cref="Mass(Mat, Mat, Rect, float, float, float, float)"/> with vertex colour <paramref name="tint"/>.</summary>
+        public void Mass(Mat wall, Mat top, Rect rect, float y0, float y1, float wallUv, float topUv, Color tint)
+        {
+            Color wallWas = this[wall].Color, topWas = this[top].Color;
+            this[wall].Color = tint;
+            this[top].Color = tint;
+            Mass(wall, top, rect, y0, y1, wallUv, topUv);
+            this[wall].Color = wallWas;
+            this[top].Color = topWas;
+        }
+
         public (Mesh mesh, Material[] materials) Build(string name)
         {
             var groups = new Dictionary<Mat, List<Mesh>>();
