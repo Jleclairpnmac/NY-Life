@@ -104,8 +104,8 @@ Real silhouettes, proportions near real heights, built with medium detail becaus
 | Landmark | Placement (block coords relative to the grid) | Height | Signature details |
 |---|---|---|---|
 | Empire State | 2 blocks south of the grid, on the hero avenue line, so it shows down the avenue | 381 m roof, 443 m tip | Limestone setbacks, vertical piers, lit top tiers (warm white with coloured floodlight), mast |
-| Chrysler | Ring block east of the grid at the hero street's Z | 319 m | Terraced stainless arches with triangular lit windows, needle spire, eagle corners as simple wedges |
-| Pencil towers | 3 slim towers in the ring north of the grid | 426–472 m | 15–20 m wide, glass or stone bands, open mechanical gaps |
+| Chrysler | Second ring east of the grid, near the hero block's Z | 319 m | Terraced stainless arches with triangular lit windows, needle spire, eagle corners as simple wedges |
+| Pencil towers | 3 slim towers in the second and third rings north of the grid | 426–472 m | 15–20 m wide, glass or stone bands, open mechanical gaps |
 | One World Trade | 2.4 km south, outside the rings | 417 m roof, 541 m spire | Square base, tapering chamfered glass, lit spire |
 
 All landmarks get night lighting through emissive materials (no real lights). They are placed so they never
