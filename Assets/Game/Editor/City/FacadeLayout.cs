@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 
 namespace NycGame.EditorTools
@@ -12,6 +12,8 @@ namespace NycGame.EditorTools
         public List<NeighborSpan> neighbors;
         /// <summary>s-range kept for an enterable shop, if any.</summary>
         public Vector2? reservedShop;
+        /// <summary>Sign cell for the reserved shop.</summary>
+        public int reservedSign;
         public int seed;
     }
 
@@ -217,7 +219,7 @@ namespace NycGame.EditorTools
 
             if (f.width < 7f)
             {
-                if (reserved) l.shops.Add(MakeShop(r0, r1, f.y0, groundTop, true, rng));
+                if (reserved) l.shops.Add(WithSign(MakeShop(r0, r1, f.y0, groundTop, true, rng), f.reservedSign));
                 else if (wantsEntrance && rng.NextDouble() < 0.5)
                     l.entrance = PlaceEntrance(f.width, f.width * 0.5f, false, 0f, 0f, f.y0, doorH);
                 else if (f.width - 2f * ShopPier >= MinShopBay)
@@ -246,7 +248,7 @@ namespace NycGame.EditorTools
             foreach (var t in taken)
             {
                 FillShops(l, cursor, t.a, f.y0, groundTop, rng);
-                if (t.shop) l.shops.Add(MakeShop(t.a, t.b, f.y0, groundTop, true, rng));
+                if (t.shop) l.shops.Add(WithSign(MakeShop(t.a, t.b, f.y0, groundTop, true, rng), f.reservedSign));
                 cursor = Mathf.Max(cursor, t.b);
             }
             FillShops(l, cursor, f.width, f.y0, groundTop, rng);
@@ -288,6 +290,8 @@ namespace NycGame.EditorTools
                 l.shops.Add(MakeShop(s0, s0 + bayW, y0, y1, false, rng));
             }
         }
+
+        static ShopBay WithSign(ShopBay b, int sign) { b.sign = sign; return b; }
 
         static ShopBay MakeShop(float s0, float s1, float y0, float y1, bool enterable, System.Random rng) => new ShopBay
         {

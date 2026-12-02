@@ -87,25 +87,50 @@ namespace NycGame.EditorTools
                         street = p.street[f], residential = residential, style = p.style,
                         neighbors = neighbors,
                         reservedShop = m == 0 && shop.HasValue && shop.Value.face == f ? new Vector2(shop.Value.s0 - offset, shop.Value.s1 - offset) : (Vector2?)null,
+                        reservedSign = shop.HasValue ? ShopBuilder.SignFor(shop.Value.type) : 0,
                         seed = p.seed * 31 + m * 4 + f,
                     };
                     FacadeBuilder.Build(p, mass, f, FacadeLayout.Build(input), detail, props);
                 }
                 if (!(topMass && p.skipTopRoof)) RoofBuilder.Build(p, mass, topMass, detail, props, rng);
                 far.Mass(BuildingPlanner.FarMaterial(p), Mat.Roof, mass.rect, mass.y0, mass.y1, 1f, 4f);
-                AddCollider(colliderParent, mass);
+                if (m == 0 && shop.HasValue) AddShopColliders(colliderParent, p, mass, shop.Value);
+                else AddCollider(colliderParent, mass.rect, mass.y0, mass.y1);
             }
         }
 
-        static void AddCollider(Transform parent, MassPlan mass)
+        static void AddCollider(Transform parent, Rect rect, float y0, float y1, string name = "Mass", string layer = null)
         {
-            if (parent == null) return;
-            var go = new GameObject("Mass");
+            if (parent == null || rect.width < 0.01f || rect.height < 0.01f || y1 - y0 < 0.01f) return;
+            var go = new GameObject(name);
             go.transform.SetParent(parent, false);
+            if (layer != null) go.layer = LayerMask.NameToLayer(layer);
             var box = go.AddComponent<BoxCollider>();
-            box.center = new Vector3(mass.rect.center.x, (mass.y0 + mass.y1) * 0.5f, mass.rect.center.y);
-            box.size = new Vector3(mass.rect.width, mass.y1 - mass.y0, mass.rect.height);
+            box.center = new Vector3(rect.center.x, (y0 + y1) * 0.5f, rect.center.y);
+            box.size = new Vector3(rect.width, y1 - y0, rect.height);
             go.isStatic = true;
+        }
+
+        static Rect XZ(Vector3 a, Vector3 b) => Rect.MinMaxRect(Mathf.Min(a.x, b.x), Mathf.Min(a.z, b.z), Mathf.Max(a.x, b.x), Mathf.Max(a.z, b.z));
+
+        /// <summary>Ground mass minus the shop volume (left, right, back, above), plus the glass front with its door gap.</summary>
+        static void AddShopColliders(Transform parent, BuildingPlan p, MassPlan mass, ShopSite shop)
+        {
+            var f = GetFace(p.lot, shop.face);
+            var inner = XZ(f.P(shop.s0, 0f), f.P(shop.s1, 0f, shop.depth));
+            var o = mass.rect;
+            float top = Mathf.Min(mass.y1, mass.y0 + p.groundHeight);
+            AddCollider(parent, o, top, mass.y1);
+            AddCollider(parent, Rect.MinMaxRect(o.xMin, o.yMin, inner.xMin, o.yMax), mass.y0, top);
+            AddCollider(parent, Rect.MinMaxRect(inner.xMax, o.yMin, o.xMax, o.yMax), mass.y0, top);
+            AddCollider(parent, Rect.MinMaxRect(inner.xMin, o.yMin, inner.xMax, inner.yMin), mass.y0, top);
+            AddCollider(parent, Rect.MinMaxRect(inner.xMin, inner.yMax, inner.xMax, o.yMax), mass.y0, top);
+
+            float c = (shop.s0 + shop.s1) * 0.5f, d = FacadeBuilder.DoorGap * 0.5f, glassTop = top - ShopBuilder.GlassTopBelowRoof;
+            float w0 = ShopBuilder.FrontRecess - 0.05f, w1 = ShopBuilder.FrontRecess + 0.05f;
+            AddCollider(parent, XZ(f.P(shop.s0, 0f, w0), f.P(c - d, 0f, w1)), mass.y0, glassTop, "ShopGlass", "Glass");
+            AddCollider(parent, XZ(f.P(c + d, 0f, w0), f.P(shop.s1, 0f, w1)), mass.y0, glassTop, "ShopGlass", "Glass");
+            AddCollider(parent, XZ(f.P(shop.s0, 0f, 0f), f.P(shop.s1, 0f, ShopBuilder.FrontRecess)), glassTop, top);
         }
 
         internal static void Wall(MatMesh mm, Mat mat, Face f, float s0, float s1, float y0, float y1, float depth = 0f, float uv = 2.5f)

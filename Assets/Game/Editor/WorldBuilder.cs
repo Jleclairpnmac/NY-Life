@@ -74,7 +74,8 @@ namespace NycGame.EditorTools
 
             var world = new GameObject("World").transform;
             var layout = Layout;
-            CityBuilder.Build(layout, world);
+            var assets = LifeAssetBuilder.BuildAll();
+            var shopInteriors = CityBuilder.Build(layout, world, assets.people);
             SkylineRing.Build(layout.CreateGrid(), layout.seed, world);
             HeroTowerBuilder.Build(world);
             var network = NycGame.Life.RoadNetwork.Build(layout.CreateGrid(), layout.sidewalkWidth);
@@ -87,15 +88,18 @@ namespace NycGame.EditorTools
             var audio = new GameObject("AmbientAudio").AddComponent<AmbientAudio>();
             SerializedTools.Set(audio, "areaTracker", player.GetComponent<AreaTracker>());
 
-            BuildCityLife(layout, player.transform, furniture);
+            BuildCityLife(layout, player.transform, furniture, assets);
+
+            var streamer = new GameObject("ShopInteriorStreamer").AddComponent<ShopInteriorStreamer>();
+            streamer.player = player.transform;
+            streamer.interiors = shopInteriors.ToArray();
 
             RenderSettings.sun = sun;
             EditorSceneManager.SaveScene(scene, CityScene);
         }
 
-        static void BuildCityLife(CityLayout layout, Transform player, StreetFurniture furniture)
+        static void BuildCityLife(CityLayout layout, Transform player, StreetFurniture furniture, LifeAssets assets)
         {
-            var assets = LifeAssetBuilder.BuildAll();
             var go = new GameObject("CityLife");
             var life = go.AddComponent<NycGame.Life.CityLife>();
             SerializedTools.Set(life, "layout", layout);

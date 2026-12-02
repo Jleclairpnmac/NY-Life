@@ -12,7 +12,7 @@ namespace NycGame.EditorTools
         public static readonly string[] SignNames =
         {
             "DELI", "PIZZA", "PHARMACY", "COFFEE", "BAGELS", "DRY CLEANERS", "NAIL SALON", "WINE & LIQUOR",
-            "HARDWARE", "FLORIST", "BAKERY", "SHOES", "OPTICAL", "BANK", "LAUNDROMAT", "THAI FOOD",
+            "HARDWARE", "FLORIST", "BAKERY", "BOUTIQUE", "OPTICAL", "BAR", "LAUNDROMAT", "THAI FOOD",
         };
 
         static string Folder => ProceduralTextures.Folder;

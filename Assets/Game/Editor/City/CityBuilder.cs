@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using NycGame.City;
 using UnityEditor;
 using UnityEngine;
@@ -11,7 +11,17 @@ namespace NycGame.EditorTools
         public const string MeshFolder = MaterialLibrary.GeneratedRoot + "/Meshes/City";
         const float LodProps = 0.25f, LodDetail = 0.08f;
 
-        public static void Build(CityLayout layout, Transform root)
+        class BlockPlan
+        {
+            public int ix, iz;
+            public Rect rect;
+            public bool hero;
+            public List<BuildingPlan> plans;
+            public List<(Prop prop, Vector3 pos, float yaw)> props;
+        }
+
+        /// <summary>Builds the city and returns the root of every enterable shop's interior.</summary>
+        public static List<GameObject> Build(CityLayout layout, Transform root, IList<GameObject> people)
         {
             var grid = layout.CreateGrid();
             var rng = new System.Random(layout.seed);
@@ -22,11 +32,60 @@ namespace NycGame.EditorTools
             var propsRoot = new GameObject("StreetProps").transform;
             propsRoot.SetParent(root, false);
 
+            var blocks = new List<BlockPlan>();
+            int nextId = 0;
             for (int iz = 0; iz < grid.BlocksZ; iz++)
             for (int ix = 0; ix < grid.BlocksX; ix++)
-                BuildBlock(layout, grid, ix, iz, blocksRoot, propsRoot, rng);
+            {
+                var b = PlanBlock(layout, grid, ix, iz, rng);
+                foreach (var p in b.plans) p.id = nextId++;
+                blocks.Add(b);
+            }
+
+            var sites = PickShops(layout, grid, blocks);
+            var shopsRoot = new GameObject("Shops").transform;
+            shopsRoot.SetParent(root, false);
+            var interiors = new List<GameObject>();
+            foreach (var b in blocks) BuildBlock(b, blocksRoot, propsRoot, sites);
+            foreach (var b in blocks)
+            foreach (var p in b.plans)
+            {
+                if (!sites.TryGetValue(p.id, out var site)) continue;
+                var clerk = people != null && people.Count > 0 ? people[((int)site.type * 4 + 1) % people.Count] : null;
+                var shop = ShopBuilder.Build(site, p.baseY, p.groundHeight, clerk, shopsRoot);
+                interiors.Add(shop.transform.Find("Interior").gameObject);
+            }
 
             BuildBoundary(grid, root);
+            return interiors;
+        }
+
+        static Dictionary<int, ShopSite> PickShops(CityLayout layout, CityGrid grid, List<BlockPlan> blocks)
+        {
+            var candidates = new List<ShopCandidate>();
+            var props = new List<Vector2>();
+            foreach (var b in blocks)
+            {
+                foreach (var s in b.props) props.Add(new Vector2(s.pos.x, s.pos.z));
+                foreach (var p in b.plans)
+                for (int f = 0; f < 4; f++)
+                {
+                    if (!p.street[f]) continue;
+                    var face = BuildingBuilder.GetFace(p.lot, f);
+                    candidates.Add(new ShopCandidate
+                    {
+                        buildingId = p.id, face = f,
+                        faceStart = new Vector2(face.a.x, face.a.z), faceDir = new Vector2(face.r.x, face.r.z), outward = new Vector2(face.n.x, face.n.z),
+                        faceWidth = face.width, lotDepth = f % 2 == 0 ? p.lot.height : p.lot.width,
+                        groundHeight = p.groundHeight, block = new Vector2Int(b.ix, b.iz),
+                    });
+                }
+            }
+            var result = new Dictionary<int, ShopSite>();
+            foreach (var site in ShopPlanner.Pick(candidates, grid.HeroBlock, HeroLayout.Center, props, layout.seed))
+                result[site.buildingId] = site;
+            if (result.Count < 8) Debug.LogWarning($"[NYC] Only {result.Count} enterable shops placed");
+            return result;
         }
 
         // ---------------- ground ----------------
@@ -47,16 +106,10 @@ namespace NycGame.EditorTools
 
         // ---------------- blocks ----------------
 
-        static void BuildBlock(CityLayout layout, CityGrid grid, int ix, int iz, Transform blocksRoot, Transform propsRoot, System.Random rng)
+        static BlockPlan PlanBlock(CityLayout layout, CityGrid grid, int ix, int iz, System.Random rng)
         {
             var rect = grid.BlockRect(ix, iz);
             bool hero = new Vector2Int(ix, iz) == grid.HeroBlock;
-            var block = new GameObject($"Block_{ix}_{iz}");
-            block.transform.SetParent(blocksRoot, false);
-            block.isStatic = true;
-
-            BuildSidewalk(rect, block.transform, $"{MeshFolder}/Sidewalk_{ix}_{iz}.asset");
-
             float sw = layout.sidewalkWidth;
             var inner = new Rect(rect.xMin + sw, rect.yMin + sw, rect.width - 2 * sw, rect.height - 2 * sw);
             var lots = hero ? HeroLots(inner) : CityGrid.SubdivideBlock(inner, rng, layout.minLotWidth, layout.maxLotWidth);
@@ -76,13 +129,25 @@ namespace NycGame.EditorTools
                 plans.Add(BuildingPlanner.Plan(lot, HeroLayout.SidewalkTop, street, street[1] || street[3], maxHeight, rng));
             }
             BuildingPlanner.ComputeNeighbors(plans);
+            return new BlockPlan { ix = ix, iz = iz, rect = rect, hero = hero, plans = plans, props = StreetPropSpots(rect, rng, hero) };
+        }
+
+        static void BuildBlock(BlockPlan b, Transform blocksRoot, Transform propsRoot, Dictionary<int, ShopSite> shops)
+        {
+            int ix = b.ix, iz = b.iz;
+            var block = new GameObject($"Block_{ix}_{iz}");
+            block.transform.SetParent(blocksRoot, false);
+            block.isStatic = true;
+
+            BuildSidewalk(b.rect, block.transform, $"{MeshFolder}/Sidewalk_{ix}_{iz}.asset");
 
             var detail = new MatMesh();
             var props = new MatMesh();
             var far = new MatMesh();
             var colliders = new GameObject("Colliders").transform;
             colliders.SetParent(block.transform, false);
-            foreach (var plan in plans) BuildingBuilder.Build(plan, detail, props, far, colliders);
+            foreach (var plan in b.plans)
+                BuildingBuilder.Build(plan, detail, props, far, colliders, shops.TryGetValue(plan.id, out var site) ? site : (ShopSite?)null);
 
             var detailGo = detail.CreateObject("Detail", block.transform, $"{MeshFolder}/Block_{ix}_{iz}_detail.asset");
             var propsGo = props.CreateObject("Props", block.transform, $"{MeshFolder}/Block_{ix}_{iz}_props.asset");
@@ -97,7 +162,9 @@ namespace NycGame.EditorTools
             });
             lod.RecalculateBounds();
 
-            PlaceStreetProps(rect, propsRoot, rng, hero);
+            var group = new GameObject($"Props_{b.rect.center.x:0}_{b.rect.center.y:0}").transform;
+            group.SetParent(propsRoot, false);
+            foreach (var s in b.props) Place(s.prop, s.pos, s.yaw, group);
         }
 
         /// <summary>Lots around the hero tower: two per side strip and one behind; the front stays a plaza.</summary>
@@ -144,12 +211,11 @@ namespace NycGame.EditorTools
 
         // ---------------- props ----------------
 
-        static void PlaceStreetProps(Rect rect, Transform parent, System.Random rng, bool hero)
+        static List<(Prop prop, Vector3 pos, float yaw)> StreetPropSpots(Rect rect, System.Random rng, bool hero)
         {
             const float y = HeroLayout.SidewalkTop;
             var spawn = HeroLayout.PlayerSpawn;
-            var group = new GameObject($"Props_{rect.center.x:0}_{rect.center.y:0}").transform;
-            group.SetParent(parent, false);
+            var spots = new List<(Prop prop, Vector3 pos, float yaw)>();
 
             bool Clear(Vector3 p) => new Vector2(p.x - spawn.x, p.z - spawn.z).magnitude > 6f;
 
@@ -168,16 +234,16 @@ namespace NycGame.EditorTools
                         case 2: pos = new Vector3(rect.xMax - s, y, rect.yMax - inset); yaw = -90f; break;
                         default: pos = new Vector3(rect.xMin + inset, y, rect.yMax - s); yaw = 180f; break;
                     }
-                    if (Clear(pos)) Place(Prop.StreetLamp, pos, yaw, group);
+                    if (Clear(pos)) spots.Add((Prop.StreetLamp, pos, yaw));
                 }
             }
 
             // Hydrants and trash cans near corners.
-            Place(Prop.Hydrant, new Vector3(rect.xMin + 7f, y, rect.yMin + 0.6f), (float)rng.NextDouble() * 360f, group);
-            Place(Prop.Hydrant, new Vector3(rect.xMax - 0.6f, y, rect.yMax - 9f), (float)rng.NextDouble() * 360f, group);
+            spots.Add((Prop.Hydrant, new Vector3(rect.xMin + 7f, y, rect.yMin + 0.6f), (float)rng.NextDouble() * 360f));
+            spots.Add((Prop.Hydrant, new Vector3(rect.xMax - 0.6f, y, rect.yMax - 9f), (float)rng.NextDouble() * 360f));
             // Trash cans hug the curb so the walking lines (1.9 m and 2.6 m in) stay clear.
-            Place(Prop.TrashCan, new Vector3(rect.xMax - 4f, y, rect.yMin + 0.8f), (float)rng.NextDouble() * 360f, group);
-            Place(Prop.TrashCan, new Vector3(rect.xMin + 0.8f, y, rect.yMax - 4f), (float)rng.NextDouble() * 360f, group);
+            spots.Add((Prop.TrashCan, new Vector3(rect.xMax - 4f, y, rect.yMin + 0.8f), (float)rng.NextDouble() * 360f));
+            spots.Add((Prop.TrashCan, new Vector3(rect.xMin + 0.8f, y, rect.yMax - 4f), (float)rng.NextDouble() * 360f));
 
             if (hero)
             {
@@ -187,9 +253,10 @@ namespace NycGame.EditorTools
                 {
                     float x = podium.xMin + 3f + i * (podium.width - 6f) / 3f;
                     if (Mathf.Abs(x - HeroLayout.Center.x) < 4f) continue;
-                    Place(Prop.Planter, new Vector3(x, y, rect.yMin + 12f), 0f, group);
+                    spots.Add((Prop.Planter, new Vector3(x, y, rect.yMin + 12f), 0f));
                 }
             }
+            return spots;
         }
 
         static void Place(Prop prop, Vector3 pos, float yaw, Transform parent)

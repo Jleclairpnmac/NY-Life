@@ -77,6 +77,85 @@ namespace NycGame.Audio
             return Finish("ElevatorMotor", data);
         }
 
+        /// <summary>Refrigerator compressor: 50 Hz hum with a buzzy harmonic and a slow wobble.</summary>
+        public static AudioClip FridgeHum(float seconds = 8f)
+        {
+            var rng = new System.Random(7);
+            int n = (int)(seconds * Rate);
+            var data = new float[n];
+            float lp = 0f;
+            for (int i = 0; i < n; i++)
+            {
+                float t = (float)i / Rate;
+                lp += ((float)(rng.NextDouble() * 2 - 1) - lp) * 0.02f;
+                float wobble = 1f + 0.15f * Mathf.Sin(t * 1.3f);
+                float buzz = Mathf.Sign(Mathf.Sin(2f * Mathf.PI * 100f * t)) * 0.008f;
+                data[i] = (Mathf.Sin(2f * Mathf.PI * 50f * t) * 0.05f + Mathf.Sin(2f * Mathf.PI * 150f * t) * 0.015f + buzz) * wobble + lp * 0.35f;
+            }
+            return Finish("FridgeHum", data);
+        }
+
+        /// <summary>Indistinct voices (band-limited noise in syllable bursts) with the odd cup clink.</summary>
+        public static AudioClip CafeChatter(float seconds = 8f)
+        {
+            var rng = new System.Random(19);
+            int n = (int)(seconds * Rate);
+            var data = new float[n];
+            const int voices = 5;
+            var a = new float[voices];
+            var b = new float[voices];
+            var rate = new float[voices];
+            var phase = new float[voices];
+            for (int v = 0; v < voices; v++) { rate[v] = 3f + (float)rng.NextDouble() * 3f; phase[v] = (float)rng.NextDouble() * 10f; }
+            for (int i = 0; i < n; i++)
+            {
+                float t = (float)i / Rate, sum = 0f;
+                for (int v = 0; v < voices; v++)
+                {
+                    float white = (float)(rng.NextDouble() * 2 - 1);
+                    float cut = 0.08f + 0.02f * v;
+                    a[v] += (white - a[v]) * cut;
+                    b[v] += (a[v] - b[v]) * cut * 0.5f;
+                    float syllable = Mathf.Max(0f, Mathf.Sin(t * rate[v] * Mathf.PI + phase[v]));
+                    float phrase = Mathf.Clamp01(Mathf.Sin(t * 0.6f + phase[v] * 0.7f) * 2f + 0.3f);
+                    sum += (a[v] - b[v]) * syllable * phrase;
+                }
+                data[i] = sum * 1.2f;
+            }
+            foreach (float at in new[] { 1.3f, 3.9f, 4.1f, 6.6f })
+            {
+                int s = (int)(at * Rate);
+                for (int i = 0; i < Rate / 4 && s + i < n; i++)
+                {
+                    float t = (float)i / Rate;
+                    data[s + i] += Mathf.Exp(-t * 30f) * (Mathf.Sin(2f * Mathf.PI * 2600f * t) + 0.6f * Mathf.Sin(2f * Mathf.PI * 4100f * t)) * 0.06f;
+                }
+            }
+            return Finish("CafeChatter", data);
+        }
+
+        /// <summary>Slow four-chord loop: soft bass, electric-piano chords and a muffled kick.</summary>
+        public static AudioClip BarMusic(float seconds = 8f)
+        {
+            int n = (int)(seconds * Rate);
+            var data = new float[n];
+            float[][] chords = { new[] { 220f, 261.6f, 329.6f }, new[] { 174.6f, 220f, 261.6f }, new[] { 196f, 246.9f, 293.7f }, new[] { 164.8f, 207.7f, 246.9f } };
+            float bar = seconds / chords.Length, beat = bar / 4f;
+            for (int i = 0; i < n; i++)
+            {
+                float t = (float)i / Rate;
+                int c = Mathf.Min(chords.Length - 1, (int)(t / bar));
+                float inBar = t - c * bar, inBeat = t % beat;
+                float chordEnv = Mathf.Exp(-inBar * 1.2f) * 0.8f + 0.2f;
+                float s = 0f;
+                foreach (float f in chords[c]) s += Mathf.Sin(2f * Mathf.PI * f * t) * 0.05f * chordEnv;
+                s += Mathf.Sin(2f * Mathf.PI * chords[c][0] * 0.5f * t) * 0.09f * Mathf.Exp(-inBeat * 3f);
+                s += Mathf.Sin(2f * Mathf.PI * (55f + 60f * Mathf.Exp(-inBeat * 40f)) * inBeat) * 0.12f * Mathf.Exp(-inBeat * 12f);
+                data[i] = s;
+            }
+            return Finish("BarMusic", data);
+        }
+
         public static AudioClip Ding()
         {
             int n = (int)(1.6f * Rate);

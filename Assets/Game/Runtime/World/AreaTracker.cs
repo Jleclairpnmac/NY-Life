@@ -11,6 +11,8 @@ namespace NycGame.World
         Area? overrideArea;
 
         public Area Current { get; private set; } = Area.Street;
+        /// <summary>Highest-priority zone the player is inside, or null on the street.</summary>
+        public AreaZone CurrentZone { get; private set; }
         public event Action<Area> Changed;
 
         public void SetOverride(Area? area)
@@ -33,16 +35,19 @@ namespace NycGame.World
 
         void Update()
         {
-            if (inside.RemoveAll(z => z == null || !z.isActiveAndEnabled) > 0) Refresh();
+            // Teleports disable the controller, which skips OnTriggerExit, so also drop zones we have left.
+            var body = transform.position + Vector3.up * 0.9f;
+            if (inside.RemoveAll(z => z == null || !z.isActiveAndEnabled || !z.Contains(body)) > 0) Refresh();
         }
 
         void Refresh()
         {
             Area next = Area.Street;
             int best = int.MinValue;
+            CurrentZone = null;
             foreach (var zone in inside)
             {
-                if (zone.priority > best) { best = zone.priority; next = zone.area; }
+                if (zone.priority > best) { best = zone.priority; next = zone.area; CurrentZone = zone; }
             }
             if (overrideArea.HasValue) next = overrideArea.Value;
             if (next == Current) return;
