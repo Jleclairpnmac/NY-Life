@@ -22,6 +22,8 @@ namespace NycGame.EditorTools
         Suit, Shirt, Tie, Skin, Hair, Shoes,
         // Street furniture
         RoadPaintYellow, SafetyOrange, SafetyWhite,
+        // Landmarks
+        Limestone, StainlessCrown, CrownLight, SpireLight,
     }
 
     /// <summary>
@@ -178,6 +180,17 @@ namespace NycGame.EditorTools
                 case Mat.RoadPaintYellow: m = Solid(new Color(0.93f, 0.72f, 0.18f), 0.35f); break;
                 case Mat.SafetyOrange: m = Solid(new Color(0.95f, 0.38f, 0.06f), 0.45f); break;
                 case Mat.SafetyWhite: m = Solid(new Color(0.92f, 0.92f, 0.9f), 0.45f); break;
+
+                case Mat.Limestone: m = Solid(new Color(0.86f, 0.8f, 0.7f), 0.25f); break;
+                case Mat.StainlessCrown: m = Solid(new Color(0.78f, 0.79f, 0.8f), 0.75f, 0.9f); break;
+                case Mat.CrownLight:
+                    m = Solid(new Color(1f, 0.93f, 0.82f), 0.5f);
+                    m.SetColor("_EmissionColor", new Color(1f, 0.86f, 0.66f) * 2.5f);
+                    break;
+                case Mat.SpireLight:
+                    m = Solid(Color.white, 0.5f);
+                    m.SetColor("_EmissionColor", Color.white * 3f);
+                    break;
                 default: m = Solid(Color.magenta, 0.5f); break;
             }
 
