@@ -116,6 +116,12 @@ namespace NycGame.EditorTools
             }
             so.ApplyModifiedPropertiesWithoutUndo();
 
+            var traffic = go.AddComponent<TrafficAudio>();
+            SerializedTools.Set(traffic, "life", life);
+            SerializedTools.Set(traffic, "areaTracker", player.GetComponent<AreaTracker>());
+            SerializedTools.Set(go.AddComponent<FpsOverlay>(), "life", life);
+            if (player.GetComponent<Footsteps>() == null) player.gameObject.AddComponent<Footsteps>();
+
             var pigeons = new GameObject("Pigeons").AddComponent<NycGame.Life.PigeonFlocks>();
             SerializedTools.Set(pigeons, "life", life);
             SerializedTools.Set(pigeons, "player", player);
