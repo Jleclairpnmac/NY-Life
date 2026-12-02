@@ -6,7 +6,7 @@ Status: Approved in brainstorming, awaiting spec review
 ## Goal
 
 Make the city look like New York up close and from the penthouse: detailed street-level facades, windows with
-rooms behind them, recognisable landmarks on the skyline, a varied distant city, and warmer, glowing sunset
+rooms behind them, a handful of shops you can walk into, recognisable landmarks on the skyline, a varied distant city, and warmer, glowing sunset
 lighting — while Low quality stays playable on phones.
 
 This is the second of four "make it fancier" projects (Living City is done). Luxury interiors and a realistic
@@ -21,6 +21,7 @@ project and is out of scope here.
 | Landmarks | Empire State, Chrysler, Billionaires' Row pencil towers, One World Trade Center (lookalikes) |
 | Performance | Looks great on a laptop at Medium/High; Low strips extras so phones still run |
 | Approach | Hybrid: richer procedural generator, shared detail kit, interior-mapping window shader, dedicated landmark builders, quality-scaled lighting |
+| Enterable shops | About 8 fully furnished shops near the Meridian; all other shops stay window displays (fake interiors) |
 
 ## Existing context
 
@@ -59,6 +60,9 @@ so it can be unit tested in EditMode.
 | `LandmarkBuilder` | Empire State, Chrysler, pencil towers, One World Trade; placed by `SkylineRing` | `MatMesh` |
 | `SkylineRing` | Distant blocks from tower archetypes, landmark placement, aviation lights | `LandmarkBuilder` |
 | `FarFacade.shader` | Far-tower facade with hashed lit windows (no visible repetition) and blinking aviation-light support | — |
+| `ShopPlanner` (pure) | Chooses the 8 enterable shop sites and their types; reserves their bays in `FacadeLayout` | plans, `RoadNetwork` props |
+| `ShopBuilder` | Builds each shop's interior shell, door, furniture, lighting, clerk and colliders | `MatMesh`, `DetailKit`, Life people prefabs |
+| `ShopInteriorStreamer` (runtime) | Enables shop interiors within 40 m of the player, disables them beyond 50 m | — |
 | `LookSetup` (editor) + `QualityLook` (runtime) | Reflection probes, fog, bloom tuning; toggles expensive features per quality level | quality settings |
 
 `BuildingBuilder` is split into `BuildingPlanner`, `FacadeLayout`, `FacadeBuilder` and `RoofBuilder`; its public
@@ -96,6 +100,31 @@ entry points used by `CityBuilder` keep working.
 - Lit windows add emission that blooms at sunset. About 17 % of tower windows and 20 % of low-rise windows are lit.
 - Fallback: keyword `_INTERIOR_OFF` (Low quality, or when the shader is unsupported) shows flat glass tinted by
   the lit flag, matching today's look.
+
+## Enterable shops
+
+- **Count and types:** 8 shops, one of each: bodega, coffee shop, pizza place, pharmacy, clothing boutique, bar,
+  bakery, flower shop.
+- **Sites:** street-facing ground floors on the blocks touching the hero block (not the hero block itself), at
+  least one per side of the Meridian, chosen deterministically from the seed. A site needs a lot face at least
+  8 m wide on a low-rise or tower style with a ground floor of 4.2 m or more.
+- **Size:** 8–12 m wide (the reserved bays), 9–12 m deep, full ground-floor height. Never deeper than the lot
+  minus 1 m.
+- **Facade:** the reserved bays get a real opening: display glass that you can see through both ways, and an
+  open glass door 1.4 m wide with a lit sign above. The building's ground collider is split around the shop
+  volume, so the player can walk in. Pedestrians do not enter.
+- **Interior:** walls, floor and ceiling with materials per type (tile, wood, terrazzo), a counter, type-specific
+  furniture (shelves and fridges, espresso bar and tables, pizza oven and display case, pharmacy aisles,
+  clothing racks and mirrors, bar with stools and bottle wall, bakery cases, flower buckets), ceiling lights and
+  posters. Built from primitives and the detail kit; free CC0 props only where clearly better.
+- **Clerk:** one idle person from the Living City prefabs behind each counter, turning to face the player when
+  within 4 m.
+- **Lighting:** interiors use emissive ceiling fixtures plus one real point light per shop on Medium and High
+  (none on Low), and a small reflection probe per shop on High.
+- **Sound and areas:** a new `Shop` area for `AreaTracker`. Street sound is muffled inside, and each shop has a
+  quiet ambient bed (fridge hum, café chatter, bar music) from the existing procedural audio.
+- **Performance:** each shop is at most 30k triangles and is enabled only within 40 m (disabled beyond 50 m).
+  From outside, disabled shops show the fake-interior shop window like every other storefront.
 
 ## Landmarks
 
@@ -160,16 +189,20 @@ overlap the playable grid or block the Meridian's view from the penthouse terrac
     every exposed side span taller than 3 m gets detail.
   - Planner and layout are deterministic for a seed.
   - Window UV2 data stays in range.
+  - `ShopPlanner` picks 8 distinct types on valid sites, each shop fits inside its lot, its door faces the
+    street, and no street prop (lamp, hydrant, trash can, signal pole) stands within 1.5 m of a door.
   - Landmark footprints sit outside the grid, heights match the table, and every landmark is at least 450 m
     from the Meridian so none crowds the terrace view.
 - Before/after Unity captures from the same views used in the review (street, corner, avenue looking up, skyline
   from the terrace), plus scene triangle and draw-call counts checked against the budgets.
+- Play-mode check that the player can walk from the sidewalk into each shop and back out, with `AreaTracker`
+  reporting `Shop` inside.
 - Play-mode check for errors, then WebGL build, commit and push. Real GPU frame rate is reported by the user with
   `?fps`, since headless browsers only have software rendering.
 
 ## Out of scope
 
 - Penthouse, lobby and other interiors (next project).
-- Enterable buildings or shops.
+- Entering buildings other than the 8 shops; buying things or talking to clerks.
 - Day/night cycle; the scene stays at sunset.
 - Rivers, bridges and the Statue of Liberty.
