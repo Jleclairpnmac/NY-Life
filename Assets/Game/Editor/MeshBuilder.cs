@@ -23,7 +23,7 @@ namespace NycGame.EditorTools
 
         public int VertexCount => vertices.Count;
 
-        /// <summary>Quad from four corners in counter-clockwise order as seen from the front.</summary>
+        /// <summary>Quad from four corners in clockwise order as seen from the front.</summary>
         public void AddQuad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, int submesh, float uvScale)
         {
             Vector3 normal = Vector3.Cross(b - a, d - a).normalized;
@@ -37,8 +37,39 @@ namespace NycGame.EditorTools
                 uvs.Add(new Vector2(Vector3.Dot(p - a, uAxis), Vector3.Dot(p - a, vAxis)) / uvScale);
             }
             var list = indices[submesh];
-            list.Add(start); list.Add(start + 2); list.Add(start + 1);
-            list.Add(start); list.Add(start + 3); list.Add(start + 2);
+            list.Add(start); list.Add(start + 1); list.Add(start + 2);
+            list.Add(start); list.Add(start + 2); list.Add(start + 3);
+        }
+
+        /// <summary>Quad with explicit UVs: <paramref name="uvA"/> at corner a, <paramref name="uvC"/> at corner c.</summary>
+        public void AddQuad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, int submesh, Vector2 uvA, Vector2 uvC)
+        {
+            Vector3 normal = Vector3.Cross(b - a, d - a).normalized;
+            int start = vertices.Count;
+            vertices.Add(a); vertices.Add(b); vertices.Add(c); vertices.Add(d);
+            for (int i = 0; i < 4; i++) normals.Add(normal);
+            uvs.Add(uvA); uvs.Add(new Vector2(uvC.x, uvA.y)); uvs.Add(uvC); uvs.Add(new Vector2(uvA.x, uvC.y));
+            var list = indices[submesh];
+            list.Add(start); list.Add(start + 1); list.Add(start + 2);
+            list.Add(start); list.Add(start + 2); list.Add(start + 3);
+        }
+
+        /// <summary>Faceted open cylinder standing on <paramref name="baseCenter"/>, optionally with a cone roof.</summary>
+        public void AddCylinder(Vector3 baseCenter, float radius, float height, int segments, int submesh, float uvScale, float coneHeight = 0f)
+        {
+            Vector3 top = baseCenter + Vector3.up * height;
+            for (int i = 0; i < segments; i++)
+            {
+                float a0 = i * Mathf.PI * 2f / segments, a1 = (i + 1) * Mathf.PI * 2f / segments;
+                var p0 = new Vector3(Mathf.Cos(a0), 0f, Mathf.Sin(a0)) * radius;
+                var p1 = new Vector3(Mathf.Cos(a1), 0f, Mathf.Sin(a1)) * radius;
+                AddQuad(baseCenter + p1, baseCenter + p0, top + p0, top + p1, submesh, uvScale);
+                if (coneHeight > 0f)
+                {
+                    var apex = top + Vector3.up * coneHeight;
+                    AddQuad(top + p1 * 1.08f, top + p0 * 1.08f, apex, apex, submesh, uvScale);
+                }
+            }
         }
 
         public void AddBox(Vector3 center, Vector3 size, int submesh, float uvScale)

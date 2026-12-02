@@ -46,5 +46,24 @@ namespace NycGame.Tests
             Assert.AreEqual(6, mesh.GetIndices(1).Length);
             Object.DestroyImmediate(mesh);
         }
+
+        [Test]
+        public void TriangleFrontFaces_MatchVertexNormals()
+        {
+            var mb = new MeshBuilder(1);
+            mb.AddBox(new Vector3(3f, 1f, 2f), new Vector3(2f, 4f, 6f), 0, 1f);
+            mb.AddQuad(Vector3.zero, Vector3.forward, new Vector3(1f, 0f, 1f), Vector3.right, 0, Vector2.zero, Vector2.one);
+            var mesh = mb.Build("winding");
+            var v = mesh.vertices;
+            var n = mesh.normals;
+            var t = mesh.GetTriangles(0);
+            for (int i = 0; i < t.Length; i += 3)
+            {
+                // Unity treats clockwise triangles as front-facing, so the front normal is Cross(v1 - v0, v2 - v0).
+                var front = Vector3.Cross(v[t[i + 1]] - v[t[i]], v[t[i + 2]] - v[t[i]]);
+                Assert.Greater(Vector3.Dot(front, n[t[i]]), 0f, $"triangle {i / 3} faces away from its normal");
+            }
+            Object.DestroyImmediate(mesh);
+        }
     }
 }

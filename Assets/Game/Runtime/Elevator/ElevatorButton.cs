@@ -17,6 +17,11 @@ namespace NycGame.Elevators
         MaterialPropertyBlock block;
         static readonly int EmissionColor = Shader.PropertyToID("_EmissionColor");
 
+        void Awake()
+        {
+            if (elevator == null) elevator = FindAnyObjectByType<Elevator>();
+        }
+
         public string Prompt => kind == Kind.Panel ? elevator.PanelPrompt : "Call the elevator";
 
         public bool CanInteract => elevator != null && !elevator.IsBusy &&

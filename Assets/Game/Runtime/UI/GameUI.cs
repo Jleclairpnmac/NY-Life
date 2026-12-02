@@ -45,6 +45,7 @@ namespace NycGame.UI
             if (Instance != null && Instance != this) { Destroy(gameObject); return; }
             Instance = this;
             DontDestroyOnLoad(gameObject);
+            _ = GameServices.Settings;
             GameInput.EnsureEnabled();
             Build();
             SetMode(Mode.ClickToPlay);
