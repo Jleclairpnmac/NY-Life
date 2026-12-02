@@ -376,7 +376,7 @@ namespace NycGame.EditorTools
         static void ConfigureQuality()
         {
             var low = TierAsset("NYC_Low", "Assets/Settings/Mobile_RPAsset.asset", shadowDistance: 70f, cascades: 1, shadowRes: 1024, msaa: 1, renderScale: 0.85f, hdr: true, softShadows: false);
-            var medium = TierAsset("NYC_Medium", "Assets/Settings/PC_RPAsset.asset", shadowDistance: 130f, cascades: 2, shadowRes: 2048, msaa: 1, renderScale: 1f, hdr: true, softShadows: true);
+            var medium = TierAsset("NYC_Medium", "Assets/Settings/PC_RPAsset.asset", shadowDistance: 90f, cascades: 1, shadowRes: 1024, msaa: 1, renderScale: 1f, hdr: true, softShadows: false);
             var high = TierAsset("NYC_High", "Assets/Settings/PC_RPAsset.asset", shadowDistance: 220f, cascades: 4, shadowRes: 4096, msaa: 4, renderScale: 1f, hdr: true, softShadows: true);
 
             var qs = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/QualitySettings.asset")[0]);

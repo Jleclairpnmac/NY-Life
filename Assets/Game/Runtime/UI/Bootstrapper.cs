@@ -11,6 +11,8 @@ namespace NycGame.UI
 
         IEnumerator Start()
         {
+            // Loading City in Single mode unloads this scene; survive it so the loading screen gets hidden.
+            DontDestroyOnLoad(gameObject);
             GameUI.EnsureExists();
             GameUI.Instance.ShowLoading(0f);
             yield return null;
@@ -22,6 +24,7 @@ namespace NycGame.UI
                 yield return null;
             }
             GameUI.Instance.HideLoading();
+            Destroy(gameObject);
         }
     }
 }

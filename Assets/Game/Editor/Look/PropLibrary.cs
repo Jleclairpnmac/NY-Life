@@ -26,20 +26,23 @@ namespace NycGame.EditorTools
             public float height;
             public float cullScreen;
             public bool collider = true;
+            public bool castShadows;
             public System.Func<string, bool> include = _ => true;
         }
 
+        // The street props are repeated hundreds of times, so they skip shadows and cull early; the lamp is
+        // modeled procedurally because the Poly Haven lamp is ~30k triangles.
         static readonly Dictionary<Prop, Spec> Specs = new Dictionary<Prop, Spec>
         {
-            [Prop.StreetLamp] = new Spec { model = "street_lamp_01", height = 4.6f, cullScreen = 0.02f },
-            [Prop.Hydrant] = new Spec { model = "fire_hydrant", height = 0.8f, cullScreen = 0.012f, include = n => !n.Contains("aged") },
-            [Prop.TrashCan] = new Spec { model = "metal_trash_can", height = 0.91f, cullScreen = 0.012f, include = n => !n.Contains("rust") && !n.Contains("lid") },
-            [Prop.Planter] = new Spec { model = "planter_box_01", height = 0.6f, cullScreen = 0.012f },
-            [Prop.PottedPlant] = new Spec { model = "potted_plant_02", height = 1.25f, cullScreen = 0.01f, collider = false, include = n => !n.Contains("dirt") },
-            [Prop.Sofa] = new Spec { model = "sofa_03", height = 0.9f, cullScreen = 0.01f },
-            [Prop.CoffeeTable] = new Spec { model = "modern_coffee_table_01", height = 0.4f, cullScreen = 0.01f },
-            [Prop.BarStool] = new Spec { model = "bar_chair_round_01", height = 0.78f, cullScreen = 0.01f },
-            [Prop.LoungeChair] = new Spec { model = "mid_century_lounge_chair", height = 0.95f, cullScreen = 0.01f },
+            [Prop.StreetLamp] = new Spec { height = 4.6f, cullScreen = 0.03f },
+            [Prop.Hydrant] = new Spec { model = "fire_hydrant", height = 0.8f, cullScreen = 0.04f, include = n => !n.Contains("aged") },
+            [Prop.TrashCan] = new Spec { model = "metal_trash_can", height = 0.91f, cullScreen = 0.03f, include = n => !n.Contains("rust") && !n.Contains("lid") },
+            [Prop.Planter] = new Spec { model = "planter_box_01", height = 0.6f, cullScreen = 0.02f },
+            [Prop.PottedPlant] = new Spec { model = "potted_plant_02", height = 1.25f, cullScreen = 0.01f, collider = false, castShadows = true, include = n => !n.Contains("dirt") },
+            [Prop.Sofa] = new Spec { model = "sofa_03", height = 0.9f, cullScreen = 0.01f, castShadows = true },
+            [Prop.CoffeeTable] = new Spec { model = "modern_coffee_table_01", height = 0.4f, cullScreen = 0.01f, castShadows = true },
+            [Prop.BarStool] = new Spec { model = "bar_chair_round_01", height = 0.78f, cullScreen = 0.01f, castShadows = true },
+            [Prop.LoungeChair] = new Spec { model = "mid_century_lounge_chair", height = 0.95f, cullScreen = 0.01f, castShadows = true },
         };
 
         public static GameObject Get(Prop prop)
@@ -57,6 +60,12 @@ namespace NycGame.EditorTools
         static GameObject Build(Prop prop)
         {
             var spec = Specs[prop];
+            if (spec.model == null)
+            {
+                var (lampMesh, lampMaterials) = StreetLampMesh().Build(prop.ToString());
+                return SavePrefab(prop, spec, SaveMesh(lampMesh, $"{MeshFolder}/Prop_{prop}.asset"), lampMaterials);
+            }
+
             string fbxPath = $"{ModelRoot}/{spec.model}/{spec.model}.fbx";
             var source = AssetDatabase.LoadAssetAtPath<GameObject>(fbxPath);
 
@@ -97,11 +106,30 @@ namespace NycGame.EditorTools
             foreach (var part in parts) Object.DestroyImmediate(part.mesh);
 
             combined = SaveMesh(combined, $"{MeshFolder}/Prop_{prop}.asset");
+            return SavePrefab(prop, spec, combined, names.Select(n => PropMaterial(spec.model, n)).ToArray());
+        }
 
+        /// <summary>NYC-style post lamp: fluted base, pole, glowing lantern and cap, about 250 triangles.</summary>
+        static MatMesh StreetLampMesh()
+        {
+            var mm = new MatMesh();
+            var metal = mm[Mat.DarkTrim];
+            metal.AddCylinder(Vector3.zero, 0.17f, 0.55f, 8, 0, 1f, 0.12f);
+            metal.AddCylinder(new Vector3(0f, 0.55f, 0f), 0.065f, 3.4f, 8, 0, 1f);
+            metal.AddBox(new Vector3(0f, 3.98f, 0f), new Vector3(0.24f, 0.06f, 0.24f), 0, 1f);
+            metal.AddCylinder(new Vector3(0f, 4.38f, 0f), 0.24f, 0.04f, 8, 0, 1f, 0.17f);
+            metal.AddBox(new Vector3(0f, 4.58f, 0f), new Vector3(0.04f, 0.04f, 0.04f), 0, 1f);
+            mm[Mat.LampGlow].AddBox(new Vector3(0f, 4.19f, 0f), new Vector3(0.32f, 0.38f, 0.32f), 0, 1f);
+            return mm;
+        }
+
+        static GameObject SavePrefab(Prop prop, Spec spec, Mesh combined, Material[] materials)
+        {
             var go = new GameObject(prop.ToString());
             go.AddComponent<MeshFilter>().sharedMesh = combined;
             var mr = go.AddComponent<MeshRenderer>();
-            mr.sharedMaterials = names.Select(n => PropMaterial(spec.model, n)).ToArray();
+            mr.sharedMaterials = materials;
+            mr.shadowCastingMode = spec.castShadows ? UnityEngine.Rendering.ShadowCastingMode.On : UnityEngine.Rendering.ShadowCastingMode.Off;
             go.isStatic = true;
 
             if (spec.collider)
