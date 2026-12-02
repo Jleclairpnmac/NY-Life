@@ -1,0 +1,191 @@
+Shader "NycGame/InteriorWindow"
+{
+    // One material for every window. UV0 spans the glass 0–1; UV2 = (room 0–15, lit 0 off / 1 warm / 2 cool,
+    // blind 0–1, room depth in metres). The room is ray-cast as a box behind the glass (interior mapping).
+    Properties
+    {
+        _Rooms ("Room Atlas", 2D) = "grey" {}
+        _Palette ("Room Palette", 2D) = "white" {}
+        _LitStrength ("Lit Strength", Float) = 1.6
+        _WindowWidth ("Assumed Window Width (m)", Float) = 1.4
+    }
+
+    SubShader
+    {
+        Tags { "RenderType" = "Opaque" "RenderPipeline" = "UniversalPipeline" "Queue" = "Geometry" }
+
+        HLSLINCLUDE
+        #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+
+        TEXTURE2D(_Rooms);   SAMPLER(sampler_Rooms);
+        TEXTURE2D(_Palette);
+
+        CBUFFER_START(UnityPerMaterial)
+            float4 _Rooms_ST;
+            float _LitStrength;
+            float _WindowWidth;
+        CBUFFER_END
+        ENDHLSL
+
+        Pass
+        {
+            Name "ForwardLit"
+            Tags { "LightMode" = "UniversalForward" }
+
+            HLSLPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            #pragma multi_compile_fog
+            #pragma multi_compile _ _INTERIOR_OFF
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+
+            struct Attributes
+            {
+                float4 positionOS : POSITION;
+                float3 normalOS : NORMAL;
+                float4 tangentOS : TANGENT;
+                float2 uv : TEXCOORD0;
+                float4 data : TEXCOORD2;
+            };
+
+            struct Varyings
+            {
+                float4 positionCS : SV_POSITION;
+                float2 uv : TEXCOORD0;
+                float4 data : TEXCOORD1;
+                float3 positionWS : TEXCOORD2;
+                float3 normalWS : TEXCOORD3;
+                float4 tangentWS : TEXCOORD4;
+                float fog : TEXCOORD5;
+            };
+
+            Varyings vert(Attributes input)
+            {
+                Varyings o;
+                VertexPositionInputs p = GetVertexPositionInputs(input.positionOS.xyz);
+                VertexNormalInputs n = GetVertexNormalInputs(input.normalOS, input.tangentOS);
+                o.positionCS = p.positionCS;
+                o.positionWS = p.positionWS;
+                o.normalWS = n.normalWS;
+                o.tangentWS = float4(n.tangentWS, input.tangentOS.w * GetOddNegativeScale());
+                o.uv = input.uv;
+                o.data = input.data;
+                o.fog = ComputeFogFactor(p.positionCS.z);
+                return o;
+            }
+
+            half3 PaletteColor(int room, int row) { return LOAD_TEXTURE2D(_Palette, int2(room, row)).rgb; }
+
+            float2 CellUV(int room, float2 local)
+            {
+                float2 cell = float2(room % 4, room / 4);
+                return (cell + clamp(local, 0.004, 0.996)) * 0.25;
+            }
+
+            half3 Interior(Varyings input, int room, float depthM, float3 viewTS, out float hitDepth)
+            {
+                // Room box in window units: x, y in [0,1], z from 0 (glass) to -depth.
+                float depth = max(depthM, 0.5) / _WindowWidth;
+                float3 p = float3(input.uv, 0);
+                float3 d = viewTS;
+                d.z = min(d.z, -1e-3);
+                float tx = d.x > 0 ? (1 - p.x) / max(d.x, 1e-4) : p.x / max(-d.x, 1e-4);
+                float ty = d.y > 0 ? (1 - p.y) / max(d.y, 1e-4) : p.y / max(-d.y, 1e-4);
+                float tz = depth / -d.z;
+                float t = min(tz, min(tx, ty));
+                float3 hit = p + d * t;
+                hitDepth = saturate(-hit.z / depth);
+
+                float2 du = ddx(input.uv) * 0.25, dv = ddy(input.uv) * 0.25;
+                half3 color;
+                if (t == tz)
+                    color = SAMPLE_TEXTURE2D_GRAD(_Rooms, sampler_Rooms, CellUV(room, hit.xy), du, dv).rgb;
+                else if (t == tx)
+                    color = PaletteColor(room, 0) * 0.75;
+                else
+                    color = d.y < 0 ? PaletteColor(room, 1) : PaletteColor(room, 2);
+                color *= lerp(1.0, 0.55, hitDepth);
+
+                // Furniture silhouettes on a plane part-way into the room.
+                float tf = depth * 0.55 / -d.z;
+                if (tf < t)
+                {
+                    float2 pf = (p + d * tf).xy;
+                    if (all(pf >= 0) && all(pf <= 1))
+                    {
+                        half mask = SAMPLE_TEXTURE2D_GRAD(_Rooms, sampler_Rooms, CellUV(room, pf), du, dv).a;
+                        color = lerp(color, PaletteColor(room, 1) * 0.3, mask);
+                    }
+                }
+                return color;
+            }
+
+            half4 frag(Varyings input) : SV_Target
+            {
+                int room = (int)round(input.data.x);
+                int lit = (int)round(input.data.y);
+                float blind = input.data.z;
+                float depthM = input.data.w > 0 ? input.data.w : 3.5;
+
+                float3 N = normalize(input.normalWS);
+                float3 T = normalize(input.tangentWS.xyz);
+                float3 B = cross(N, T) * input.tangentWS.w;
+                float3 V = GetWorldSpaceNormalizeViewDir(input.positionWS);
+                float3 viewTS = float3(dot(-V, T), dot(-V, B), dot(-V, N));
+
+                half3 tint = lit == 2 ? half3(0.6, 0.7, 0.85) : PaletteColor(room, 3);
+                half3 light = lit > 0 ? tint * _LitStrength : SampleSH(N) * 0.5 + 0.03;
+
+                half3 inside;
+                #if defined(_INTERIOR_OFF)
+                    inside = lit > 0 ? tint * _LitStrength * 0.7 : half3(0.04, 0.05, 0.06);
+                #else
+                    float hitDepth;
+                    inside = Interior(input, room, depthM, viewTS, hitDepth) * light;
+                #endif
+
+                if (input.uv.y > 1 - blind)
+                {
+                    half slat = frac(input.uv.y * 24) < 0.2 ? 0.8 : 1.0;
+                    inside = half3(0.86, 0.82, 0.74) * slat * (lit > 0 ? tint * _LitStrength * 0.8 : SampleSH(N) * 0.6 + 0.05);
+                }
+
+                // Painted sash frame and meeting rail.
+                float2 uv = input.uv;
+                bool frame = uv.x < 0.05 || uv.x > 0.95 || uv.y < 0.04 || uv.y > 0.96 || abs(uv.y - 0.53) < 0.02;
+                Light mainLight = GetMainLight();
+                if (frame)
+                {
+                    half3 frameColor = half3(0.8, 0.78, 0.73);
+                    half3 c = frameColor * (mainLight.color * saturate(dot(N, mainLight.direction)) + SampleSH(N));
+                    return half4(MixFog(c, input.fog), 1);
+                }
+
+                half NoV = saturate(dot(N, V));
+                half fresnel = 0.06 + 0.7 * pow(1 - NoV, 4);
+                half3 reflection = GlossyEnvironmentReflection(reflect(-V, N), 0.08, 1);
+                float3 H = normalize(mainLight.direction + V);
+                half3 spec = mainLight.color * pow(saturate(dot(N, H)), 200) * 0.8;
+                half3 color = lerp(inside, reflection, fresnel) + spec;
+                return half4(MixFog(color, input.fog), 1);
+            }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "DepthOnly"
+            Tags { "LightMode" = "DepthOnly" }
+            ColorMask R
+
+            HLSLPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+
+            float4 vert(float4 positionOS : POSITION) : SV_POSITION { return TransformObjectToHClip(positionOS.xyz); }
+            half frag() : SV_Target { return 0; }
+            ENDHLSL
+        }
+    }
+    Fallback "Universal Render Pipeline/Unlit"
+}
