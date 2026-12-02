@@ -3,7 +3,13 @@ using UnityEngine;
 
 namespace NycGame.EditorTools
 {
-    public enum BuildingStyle { Brownstone, Walkup, StoneTower, ConcreteTower, GlassTower }
+    public enum BuildingStyle { Brownstone, Walkup, CastIronLoft, StoneTower, ArtDecoTower, ConcreteTower, GlassTower }
+
+    /// <summary>Part of a face hidden by a touching neighbour: face-space span [s0, s1] up to world height top.</summary>
+    public struct NeighborSpan
+    {
+        public float s0, s1, top;
+    }
 
     public struct MassPlan
     {
