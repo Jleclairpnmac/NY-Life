@@ -31,7 +31,7 @@ Three design specs and their implementation plans live in `docs/superpowers/spec
 2. **Living City** (`2026-12-01-living-city*.md`), done: traffic lights, a road network, car traffic,
    pedestrians, spawn ring, pigeons, street furniture, road markings, flags, ambient sound, footsteps,
    `?fps` overlay. Also fixed the "white flash" bug (NaN normals on manhole covers made bloom blow out).
-3. **Better Buildings** (`2026-12-01-better-buildings*.md`), in progress. Tasks 1–8 are committed:
+3. **Better Buildings** (`2026-12-01-better-buildings*.md`), done (all 11 tasks):
    - Facade layout per building face, new styles (Art Deco, cast-iron lofts, glass towers, walk-ups).
    - Interior-mapped windows (one shader fakes a room behind every window; per-window data in UV2).
    - A detail kit: fire escapes, AC units, awnings, canopies, gates, water towers, vents, cornices.
@@ -40,22 +40,25 @@ Three design specs and their implementation plans live in `docs/superpowers/spec
    - **8 enterable shops** near the Meridian (deli, pizza, pharmacy, coffee, florist, bakery, boutique,
      bar) with interiors, a clerk, their own ambient sound, and streaming on/off by distance.
    - Landmarks in the distant skyline: Empire State, Chrysler, three pencil towers, One World Trade.
+   - Distant skyline drawn by one `FarFacade` shader (world-space window grid, lit windows per building)
+     with five building types (brick slab, setback, glass slab, pyramid crown, spire) and blinking red
+     aviation lights on towers over 150 m.
+   - `LookSetup` (fog 0.0008; bloom threshold 1.1, intensity 0.6, scatter 0.65, clamp 40; three baked
+     street reflection probes) and `QualityLook` on the camera. Low turns off interior windows, bloom,
+     probes and shop lights; LOD bias is 0.45 / 1.0 / 1.7 for Low / Medium / High.
 
-### Where Better Buildings stopped
+The web build in `docs/` matches the code as of "Rebuild web player with better buildings"
+(109,454,860 bytes, 3.3 MB more than before).
 
-Steps still to do are in `docs/superpowers/plans/2026-12-01-better-buildings.md`:
+Deviations from the Better Buildings plan: tower windows are flat quads in front of the wall rather than
+recessed; no separate cast-iron material; no colour bands on the Empire State crown; shop bays can be as
+narrow as 2.4 m; low-rise side walls get ads or brick instead of windows; signs SHOES and BANK were renamed
+BOUTIQUE and BAR; no reflection probes inside shops; shop interiors are fairly simple.
 
-- **Task 9, partly written but not committed** (only exists on the original computer): far-facade
-  shader with a world-space window grid, five distant skyline archetypes, and blinking aviation lights.
-  On a new computer, redo Task 9 from the plan. The committed `Assets/Game/Shaders/FarFacade.shader`
-  is the earlier version.
-- **Task 10:** `LookSetup` (fog 0.0008, bloom threshold 1.1 / intensity 0.6 / scatter 0.65 / clamp 40,
-  baked reflection probes) and `QualityLook` (interiors and bloom off on Low; LOD bias 0.45 / 1.0 / 1.7).
-- **Task 11:** run all tests, rebuild, WebGL build (size must stay within +6 MB of 106,151,468 bytes),
-  copy into `docs/`, commit and push.
-
-**The web build in `docs/` is older than the code.** It comes from the commit "Rebuild web player with
-the manhole flash fix". The shops and new buildings will show up online only after Task 11's rebuild.
+**Open question:** in the headless (software-rendered) browser test, surfaces near the start have a strong
+red cast. It looks like that renderer mishandling reflection probes (the lobby looked pinkish there in older
+builds too), but it has not been checked on a real GPU. If you see a red tint in a normal browser, the quick
+fix is to disable the `City_*` probes on WebGL (or switch the game to Low quality).
 
 ### Planned next projects (not started, no spec yet)
 
@@ -108,7 +111,7 @@ Commit the regenerated files together with the code (`git add -A`).
 ### Run the tests
 
 **Window > General > Test Runner > EditMode**, then run everything under `NycGame.Tests`.
-113 tests pass as of Task 9 (110 at the last commit).
+116 tests pass.
 
 ### Build for the web
 
@@ -180,6 +183,6 @@ computer and is not needed. Opening the site in a normal browser is enough.
 
 ## 7. Resuming with an AI assistant
 
-Point it at this file and at `docs/superpowers/plans/2026-12-01-better-buildings.md`, and tell it to
-continue from Task 9. Ask it to keep the anonymous identity, keep `docs/index.html`, and push to `main`
-when done.
+Point it at this file and the specs and plans in `docs/superpowers/`. The next projects are luxury
+interiors and a realistic character, each needing a spec and plan first. Ask it to keep the anonymous
+identity, keep `docs/index.html`, and push to `main` when done.
