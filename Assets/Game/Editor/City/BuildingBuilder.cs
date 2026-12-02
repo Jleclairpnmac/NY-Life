@@ -26,9 +26,11 @@ namespace NycGame.EditorTools
         public float floorHeight, groundHeight;
         public Mat wall, trim, curtain;
         public readonly bool[] street = new bool[4];        // faces: 0 = -Z, 1 = +X, 2 = +Z, 3 = -X
-        public readonly float[] neighborTop = new float[4];  // world height hidden by the neighbor on each face
+        public readonly List<NeighborSpan>[] neighbors = { new List<NeighborSpan>(), new List<NeighborSpan>(), new List<NeighborSpan>(), new List<NeighborSpan>() };
         public readonly List<MassPlan> masses = new List<MassPlan>();
+        public int id;
         public bool waterTower;
+        public bool crown;
         public bool skipTopRoof;
         public float litShare = 0.17f;
         public int seed;
@@ -38,108 +40,21 @@ namespace NycGame.EditorTools
         public bool IsTower => style >= BuildingStyle.StoneTower;
     }
 
-    /// <summary>Plans NYC-style buildings for lots and generates their facade geometry.</summary>
+    /// <summary>Generates facade, roof and collider geometry for planned buildings.</summary>
     public static class BuildingBuilder
     {
         const float WindowProud = 0.08f;
 
-        // ---------------- planning ----------------
-
-        public static BuildingPlan Plan(Rect lot, float baseY, bool[] street, bool avenue, float maxHeight, System.Random rng)
-        {
-            var p = new BuildingPlan { lot = lot, baseY = baseY, seed = rng.Next() };
-            for (int i = 0; i < 4; i++) p.street[i] = street[i];
-
-            float roll = (float)rng.NextDouble();
-            bool narrow = lot.width < 16f;
-            if (narrow) p.style = roll < 0.5f ? BuildingStyle.Brownstone : BuildingStyle.Walkup;
-            else if (avenue) p.style = roll < 0.22f ? BuildingStyle.Walkup : roll < 0.52f ? BuildingStyle.StoneTower : roll < 0.75f ? BuildingStyle.GlassTower : BuildingStyle.ConcreteTower;
-            else p.style = roll < 0.32f ? BuildingStyle.Brownstone : roll < 0.66f ? BuildingStyle.Walkup : roll < 0.84f ? BuildingStyle.StoneTower : roll < 0.93f ? BuildingStyle.ConcreteTower : BuildingStyle.GlassTower;
-
-            int floors;
-            switch (p.style)
-            {
-                case BuildingStyle.Brownstone:
-                    p.wall = Mat.BrickBrown; p.trim = Mat.DarkTrim;
-                    p.floorHeight = 3.3f; p.groundHeight = 3.4f;
-                    floors = rng.Next(4, 6);
-                    break;
-                case BuildingStyle.Walkup:
-                    p.wall = rng.NextDouble() < 0.6 ? Mat.BrickRed : Mat.BrickBrown; p.trim = Mat.StoneTrim;
-                    p.floorHeight = 3.1f; p.groundHeight = 4.2f;
-                    floors = rng.Next(5, 9);
-                    p.waterTower = rng.NextDouble() < 0.45;
-                    break;
-                case BuildingStyle.StoneTower:
-                    p.wall = rng.NextDouble() < 0.6 ? Mat.Sandstone : Mat.BrickRed; p.trim = Mat.StoneTrim;
-                    p.floorHeight = 3.5f; p.groundHeight = 4.8f;
-                    floors = rng.Next(14, 34);
-                    break;
-                case BuildingStyle.ConcreteTower:
-                    p.wall = Mat.ConcreteFacade; p.trim = Mat.DarkTrim;
-                    p.floorHeight = 3.5f; p.groundHeight = 4.8f;
-                    floors = rng.Next(12, 26);
-                    break;
-                default:
-                    p.wall = Mat.Steel; p.trim = Mat.DarkTrim;
-                    p.curtain = rng.NextDouble() < 0.65 ? Mat.CurtainBlue : Mat.CurtainBronze;
-                    p.floorHeight = 3.6f; p.groundHeight = 6f;
-                    floors = rng.Next(18, 44);
-                    break;
-            }
-            int maxFloors = Mathf.Max(4, Mathf.FloorToInt((maxHeight - p.groundHeight) / p.floorHeight));
-            floors = Mathf.Min(floors, maxFloors);
-
-            float FloorTop(int f) => baseY + p.groundHeight + (f - 1) * p.floorHeight;
-            float top = FloorTop(floors);
-
-            switch (p.style)
-            {
-                case BuildingStyle.StoneTower when floors >= 18 && lot.width >= 20f:
-                {
-                    int f1 = Mathf.RoundToInt(floors * 0.45f), f2 = Mathf.RoundToInt(floors * 0.75f);
-                    var r1 = Inset(lot, 2.5f);
-                    var r2 = Inset(lot, 5f);
-                    p.masses.Add(new MassPlan(lot, baseY, FloorTop(f1)));
-                    p.masses.Add(new MassPlan(r1, FloorTop(f1), FloorTop(f2)));
-                    p.masses.Add(new MassPlan(r2, FloorTop(f2), top));
-                    break;
-                }
-                case BuildingStyle.ConcreteTower when lot.width >= 20f && rng.NextDouble() < 0.6:
-                case BuildingStyle.GlassTower when lot.width >= 18f:
-                {
-                    int podium = p.style == BuildingStyle.GlassTower ? 3 : 6;
-                    p.masses.Add(new MassPlan(lot, baseY, FloorTop(podium)));
-                    p.masses.Add(new MassPlan(Inset(lot, 3f), FloorTop(podium), top));
-                    break;
-                }
-                default:
-                    p.masses.Add(new MassPlan(lot, baseY, top));
-                    break;
-            }
-            return p;
-        }
-
-        static Rect Inset(Rect r, float d) => new Rect(r.xMin + d, r.yMin + d, Mathf.Max(4f, r.width - 2 * d), Mathf.Max(4f, r.height - 2 * d));
-
-        public static Mat FarMaterial(BuildingPlan p)
-        {
-            if (p.style == BuildingStyle.GlassTower) return Mat.FarGlass;
-            if (p.wall == Mat.Sandstone) return Mat.FarStone;
-            if (p.wall == Mat.ConcreteFacade) return Mat.FarGrey;
-            return Mat.FarBrick;
-        }
-
         // ---------------- geometry ----------------
 
-        struct Face
+        internal struct Face
         {
             public Vector3 a, r, n;
             public float width;
             public Vector3 P(float s, float y, float depth = 0f) => new Vector3(a.x, 0f, a.z) + r * s + Vector3.up * y - n * depth;
         }
 
-        static Face GetFace(Rect rect, int index)
+        internal static Face GetFace(Rect rect, int index)
         {
             switch (index)
             {
@@ -161,13 +76,23 @@ namespace NycGame.EditorTools
                 {
                     var face = GetFace(mass.rect, f);
                     bool exposedStreet = p.street[f];
-                    float hiddenBelow = m == 0 ? p.neighborTop[f] : Mathf.Min(p.neighborTop[f], mass.y0);
+                    float neighborTop = CoveredTop(p, f);
+                    float hiddenBelow = m == 0 ? neighborTop : Mathf.Min(neighborTop, mass.y0);
                     BuildFace(p, detail, face, mass, m == 0, exposedStreet, hiddenBelow, rng);
                 }
                 if (!(topMass && p.skipTopRoof)) BuildRoof(p, detail, mass, topMass, rng);
-                far.Mass(FarMaterial(p), Mat.Roof, mass.rect, mass.y0, mass.y1, 1f, 4f);
+                far.Mass(BuildingPlanner.FarMaterial(p), Mat.Roof, mass.rect, mass.y0, mass.y1, 1f, 4f);
                 AddCollider(colliderParent, mass);
             }
+        }
+
+        /// <summary>Height hidden on a face when neighbours cover at least 90 % of it, otherwise 0.</summary>
+        static float CoveredTop(BuildingPlan p, int f)
+        {
+            float faceLen = f % 2 == 0 ? p.lot.width : p.lot.height;
+            float covered = 0f, minTop = float.MaxValue;
+            foreach (var span in p.neighbors[f]) { covered += span.s1 - span.s0; minTop = Mathf.Min(minTop, span.top); }
+            return covered >= faceLen * 0.9f ? minTop : 0f;
         }
 
         static void AddCollider(Transform parent, MassPlan mass)

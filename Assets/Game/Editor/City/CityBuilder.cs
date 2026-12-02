@@ -73,9 +73,9 @@ namespace NycGame.EditorTools
                 street[1] = Mathf.Abs(lot.xMax - inner.xMax) < 0.01f;
                 street[2] = Mathf.Abs(lot.yMax - inner.yMax) < 0.01f;
                 street[3] = Mathf.Abs(lot.xMin - inner.xMin) < 0.01f;
-                plans.Add(BuildingBuilder.Plan(lot, HeroLayout.SidewalkTop, street, street[1] || street[3], maxHeight, rng));
+                plans.Add(BuildingPlanner.Plan(lot, HeroLayout.SidewalkTop, street, street[1] || street[3], maxHeight, rng));
             }
-            ComputeNeighbors(plans);
+            BuildingPlanner.ComputeNeighbors(plans);
 
             var detail = new MatMesh();
             var far = new MatMesh();
@@ -111,37 +111,6 @@ namespace NycGame.EditorTools
                 Rect.MinMaxRect(eastL, midZ, inner.xMax, inner.yMax),
                 Rect.MinMaxRect(westR, podium.yMax + gap, eastL, inner.yMax),
             };
-        }
-
-        /// <summary>For each face, the height a touching neighbor hides (only when it covers almost all of the face).</summary>
-        static void ComputeNeighbors(List<BuildingPlan> plans)
-        {
-            foreach (var a in plans)
-            for (int f = 0; f < 4; f++)
-            {
-                if (a.street[f]) continue;
-                var r = a.lot;
-                float covered = 0f, minTop = float.MaxValue;
-                float faceLen = f % 2 == 0 ? r.width : r.height;
-                foreach (var b in plans)
-                {
-                    if (b == a) continue;
-                    var o = b.lot;
-                    float overlap;
-                    bool touching;
-                    switch (f)
-                    {
-                        case 0: touching = Mathf.Abs(o.yMax - r.yMin) < 0.05f; overlap = Mathf.Min(o.xMax, r.xMax) - Mathf.Max(o.xMin, r.xMin); break;
-                        case 1: touching = Mathf.Abs(o.xMin - r.xMax) < 0.05f; overlap = Mathf.Min(o.yMax, r.yMax) - Mathf.Max(o.yMin, r.yMin); break;
-                        case 2: touching = Mathf.Abs(o.yMin - r.yMax) < 0.05f; overlap = Mathf.Min(o.xMax, r.xMax) - Mathf.Max(o.xMin, r.xMin); break;
-                        default: touching = Mathf.Abs(o.xMax - r.xMin) < 0.05f; overlap = Mathf.Min(o.yMax, r.yMax) - Mathf.Max(o.yMin, r.yMin); break;
-                    }
-                    if (!touching || overlap <= 0.01f) continue;
-                    covered += overlap;
-                    minTop = Mathf.Min(minTop, b.BaseTop);
-                }
-                a.neighborTop[f] = covered >= faceLen * 0.9f ? minTop : 0f;
-            }
         }
 
         static void BuildSidewalk(Rect rect, Transform parent, string meshPath)
