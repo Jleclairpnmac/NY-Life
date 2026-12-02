@@ -199,6 +199,7 @@ namespace NycGame.EditorTools
                 probe.mode = ReflectionProbeMode.Baked;
                 if (!Lightmapping.BakeReflectionProbe(probe, path)) { Debug.LogWarning($"[NYC] Probe bake failed: {probe.name}"); continue; }
                 AssetDatabase.ImportAsset(path);
+                if (probe.name.StartsWith("City_")) UncompressedOnWeb(path);
                 probe.mode = ReflectionProbeMode.Custom;
                 probe.customBakedTexture = AssetDatabase.LoadAssetAtPath<Texture>(path);
                 EditorUtility.SetDirty(probe);
@@ -206,6 +207,18 @@ namespace NycGame.EditorTools
             EditorSceneManager.SaveScene(city);
             EditorSceneManager.SaveScene(penthouse);
             EditorSceneManager.CloseScene(penthouse, true);
+        }
+
+        /// <summary>Street probes are small (128 px), so they ship uncompressed on WebGL rather than as BC6H.</summary>
+        static void UncompressedOnWeb(string path)
+        {
+            var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+            var web = importer.GetPlatformTextureSettings("WebGL");
+            web.overridden = true;
+            web.format = TextureImporterFormat.RGB9E5;
+            web.maxTextureSize = 128;
+            importer.SetPlatformTextureSettings(web);
+            importer.SaveAndReimport();
         }
 
         // ---------------- lighting & post ----------------
