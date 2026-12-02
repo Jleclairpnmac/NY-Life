@@ -26,6 +26,7 @@ namespace NycGame.EditorTools
 
         public void Quad(Mat mat, Vector3 a, Vector3 b, Vector3 c, Vector3 d, float uvScale) => this[mat].AddQuad(a, b, c, d, 0, uvScale);
         public void Quad(Mat mat, Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector2 uvA, Vector2 uvC) => this[mat].AddQuad(a, b, c, d, 0, uvA, uvC);
+        public void Quad(Mat mat, Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector2 uvA, Vector2 uvC, Vector4 data) => this[mat].AddQuad(a, b, c, d, 0, uvA, uvC, data);
         public void Box(Mat mat, Vector3 center, Vector3 size, float uvScale) => this[mat].AddBox(center, size, 0, uvScale);
 
         /// <summary>Box from min/max corners.</summary>

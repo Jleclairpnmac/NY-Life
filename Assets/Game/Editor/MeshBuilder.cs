@@ -13,6 +13,8 @@ namespace NycGame.EditorTools
         readonly List<Vector3> vertices = new List<Vector3>();
         readonly List<Vector3> normals = new List<Vector3>();
         readonly List<Vector2> uvs = new List<Vector2>();
+        readonly List<Vector4> data = new List<Vector4>();
+        bool hasData;
         readonly List<int>[] indices;
 
         public MeshBuilder(int submeshCount)
@@ -37,6 +39,7 @@ namespace NycGame.EditorTools
                 vertices.Add(p);
                 normals.Add(normal);
                 uvs.Add(new Vector2(Vector3.Dot(p - a, uAxis), Vector3.Dot(p - a, vAxis)) / uvScale);
+                data.Add(Vector4.zero);
             }
             var list = indices[submesh];
             list.Add(start); list.Add(start + 1); list.Add(start + 2);
@@ -44,12 +47,17 @@ namespace NycGame.EditorTools
         }
 
         /// <summary>Quad with explicit UVs: <paramref name="uvA"/> at corner a, <paramref name="uvC"/> at corner c.</summary>
-        public void AddQuad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, int submesh, Vector2 uvA, Vector2 uvC)
+        public void AddQuad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, int submesh, Vector2 uvA, Vector2 uvC) =>
+            AddQuad(a, b, c, d, submesh, uvA, uvC, Vector4.zero);
+
+        /// <summary>Quad with explicit UVs and a per-quad <paramref name="value"/> stored in UV channel 2 (window data).</summary>
+        public void AddQuad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, int submesh, Vector2 uvA, Vector2 uvC, Vector4 value)
         {
             Vector3 normal = QuadNormal(a, b, c, d);
             int start = vertices.Count;
             vertices.Add(a); vertices.Add(b); vertices.Add(c); vertices.Add(d);
-            for (int i = 0; i < 4; i++) normals.Add(normal);
+            for (int i = 0; i < 4; i++) { normals.Add(normal); data.Add(value); }
+            if (value != Vector4.zero) hasData = true;
             uvs.Add(uvA); uvs.Add(new Vector2(uvC.x, uvA.y)); uvs.Add(uvC); uvs.Add(new Vector2(uvA.x, uvC.y));
             var list = indices[submesh];
             list.Add(start); list.Add(start + 1); list.Add(start + 2);
@@ -109,6 +117,7 @@ namespace NycGame.EditorTools
             mesh.SetVertices(vertices);
             mesh.SetNormals(normals);
             mesh.SetUVs(0, uvs);
+            if (hasData) mesh.SetUVs(2, data);
             mesh.subMeshCount = indices.Length;
             for (int i = 0; i < indices.Length; i++) mesh.SetTriangles(indices[i], i);
             mesh.RecalculateTangents();

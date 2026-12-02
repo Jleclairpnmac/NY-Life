@@ -67,6 +67,35 @@ namespace NycGame.Tests
         }
 
         [Test]
+        public void QuadData_IsStoredInUv2_AndDefaultsToZero()
+        {
+            var mb = new MeshBuilder(1);
+            mb.AddQuad(Vector3.zero, Vector3.right, Vector3.right + Vector3.up, Vector3.up, 0, 1f);
+            mb.AddQuad(Vector3.zero, Vector3.right, Vector3.right + Vector3.up, Vector3.up, 0, Vector2.zero, Vector2.one, new Vector4(3f, 1f, 0.5f, 2f));
+            var mesh = mb.Build("data");
+            var data = new System.Collections.Generic.List<Vector4>();
+            mesh.GetUVs(2, data);
+            Assert.AreEqual(8, data.Count);
+            Assert.AreEqual(Vector4.zero, data[0]);
+            Assert.AreEqual(new Vector4(3f, 1f, 0.5f, 2f), data[7]);
+            Object.DestroyImmediate(mesh);
+        }
+
+        [Test]
+        public void MatMeshBuild_KeepsUv2()
+        {
+            var mm = new MatMesh();
+            mm.Quad(Mat.Steel, Vector3.zero, Vector3.right, Vector3.right + Vector3.up, Vector3.up, 1f);
+            mm.Quad(Mat.Window, Vector3.zero, Vector3.right, Vector3.right + Vector3.up, Vector3.up, Vector2.zero, Vector2.one, new Vector4(5f, 0f, 0f, 1f));
+            var (mesh, _) = mm.Build("mm");
+            var data = new System.Collections.Generic.List<Vector4>();
+            mesh.GetUVs(2, data);
+            Assert.AreEqual(mesh.vertexCount, data.Count);
+            Assert.IsTrue(data.Exists(d => d.x == 5f), "window data survives the merge");
+            Object.DestroyImmediate(mesh);
+        }
+
+        [Test]
         public void WedgeQuadsWithRepeatedCorner_HaveValidNormalsAndUVs()
         {
             var mb = new MeshBuilder(1);
