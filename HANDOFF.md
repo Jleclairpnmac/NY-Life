@@ -63,7 +63,7 @@ Four design specs live in `docs/superpowers/specs/`, and the first three have im
      The end card waits for the show to finish. Fireworks repeat every 90 s at night while up high.
    - Running late sets the sun wherever the player is; the fireworks still play on the terrace.
 
-The web build in `docs/` matches the Golden Hour code (108,751,848 bytes, built 3 December 2026).
+The web build in `docs/` matches the Golden Hour code (108,790,148 bytes, built 3 December 2026).
 
 Deviations from the Better Buildings plan: tower windows are flat quads in front of the wall rather than
 recessed; no separate cast-iron material; no colour bands on the Empire State crown; shop bays can be as
