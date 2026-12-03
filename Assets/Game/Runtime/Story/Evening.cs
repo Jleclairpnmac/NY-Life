@@ -157,7 +157,7 @@ namespace NycGame.Story
                     warnedMinute = true;
                     Text("One minute!! Where are you?");
                 }
-                if (remaining <= 0f && !lateRunning && !ignited) StartCoroutine(LateSunset());
+                if (EveningClock.IsLate(Elapsed, sunsetSeconds) && !lateRunning && !ignited) StartCoroutine(LateSunset());
             }
 
             if (State == EveningState.Night && Time.time > nextShow && IsUpHigh()

@@ -240,12 +240,16 @@ namespace NycGame.UI
 
         System.Collections.IEnumerator PhoneQueue()
         {
-            const float hidden = 140f, shown = -90f; // top edge 34 px down, level with the clock
+            const float hidden = 160f;
             while (texts.Count > 0)
             {
                 var (from, body) = texts.Dequeue();
                 phoneFrom.text = from;
                 phoneBody.text = body;
+                // A text that wraps grows the card downward, so the second line never runs into the name.
+                float height = Mathf.Max(112f, phoneBody.GetPreferredValues(body, phoneRect.sizeDelta.x - 58f, 0f).y + 70f);
+                phoneRect.sizeDelta = new Vector2(phoneRect.sizeDelta.x, height);
+                float shown = -34f - height * 0.5f; // top edge 34 px down, level with the clock
                 phoneCard.SetActive(true);
                 for (float t = 0f; t < 0.35f; t += Time.unscaledDeltaTime)
                 {
@@ -381,7 +385,10 @@ namespace NycGame.UI
             // Mara's texts slide down from the top centre.
             phoneCard = Box("Phone", new Vector2(0.5f, 1f), new Vector2(0f, 140f), new Vector2(720f, 112f), new Color(0.05f, 0.05f, 0.07f, 0.9f));
             phoneRect = (RectTransform)phoneCard.transform;
-            Box("Edge", new Vector2(0f, 0.5f), new Vector2(3f, 0f), new Vector2(6f, 112f), Accent, phoneCard.transform);
+            var edge = (RectTransform)Box("Edge", new Vector2(0f, 0.5f), new Vector2(3f, 0f), new Vector2(6f, 112f), Accent, phoneCard.transform).transform;
+            edge.anchorMin = Vector2.zero;
+            edge.anchorMax = Vector2.up;
+            edge.sizeDelta = new Vector2(6f, 0f);
             phoneFrom = Label(phoneCard.transform, "MARA", 20, TextAlignmentOptions.TopLeft);
             phoneFrom.color = Accent;
             phoneFrom.characterSpacing = 12f;

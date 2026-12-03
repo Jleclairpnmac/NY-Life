@@ -25,8 +25,8 @@ guests cheer, a short card sums up the evening, and the player can keep walking 
 - Words only where someone is speaking: Mara's texts have a voice and stay under 12 words. There
   are no tutorial sentences. The title screen shows the controls once, in one line.
 - Every state change gets a visible and audible answer within 100 ms.
-- Input stays live except during two short directed shots: the lighting (about 12 s) and the
-  elevator ride, which already locks movement.
+- Input stays live except during two directed shots: the finale (about 26 s on time, 12 s when
+  late) and the elevator ride, which already locks movement.
 
 ## 3. Run state (one owner)
 
@@ -98,8 +98,8 @@ public class PlayerAnimator : MonoBehaviour {
 
 **Opening (attract mode).** A `CinemachineCamera` at priority 20 flies a looping Catmull-Rom path:
 in from above the river (west), past the Meridian crown, around the skyline. The title is shown in
-letterboxed bars. A click drops the opening camera's priority and the brain blends down to the
-player camera over 3 s (ease in-out). The first text arrives 2 s after control is handed over.
+letterboxed bars. A click sends the opening camera on a 5.5 s dive down to the plaza, and it hands over
+to the player camera in 1.6 s. The first text arrives 2 s after control is handed over.
 
 **Errands.** The Flowers, Pizza and Bar shops each get a `GiftCounter` interactable at their counter,
 for a bouquet, a pizza box and a wine bottle. Buying one plays a chime, the clerk turns, the item
@@ -117,7 +117,7 @@ out, looking across the skyline. At the doors it blends back.
    plus `PowerOn`.
 4. Music in, guests cheer, fireworks over the river.
 5. Letterbox out and control returns.
-6. After 20 s the end card shows: the time, on time or late, and gifts brought out of 3. It offers
+6. 20 s after control returns, once the fireworks have finished, the end card shows: the time, on time or late, and gifts brought out of 3. It offers
    Keep exploring and Play again.
 
 **Night.** The fireworks repeat every 90 s or so while the player is up high. The street is lit by
@@ -132,7 +132,7 @@ lamps, windows and car lights.
 
 ## 8. Verification
 
-- EditMode tests cover pure logic: the `Evening` timeline and outcome, the clock text, `DayCycle`
+- EditMode tests cover pure logic: the `Evening` timeline and the late check, the clock text, `DayCycle`
   curve mapping, and the fireworks scheduler. The existing 116 tests still pass.
 - Play mode checks through `unity command script eval`: drive the evening from start to finish (skip
   to the terrace, force late), and capture the opening, the street, the elevator, the ignition and
