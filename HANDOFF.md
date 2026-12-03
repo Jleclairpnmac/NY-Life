@@ -63,7 +63,7 @@ Four design specs live in `docs/superpowers/specs/`, and the first three have im
      The end card waits for the show to finish. Fireworks repeat every 90 s at night while up high.
    - Running late sets the sun wherever the player is; the fireworks still play on the terrace.
 
-The web build in `docs/` matches the Golden Hour code (108,790,148 bytes, built 3 December 2026).
+The web build in `docs/` matches the Golden Hour code (109,407,984 bytes, built 3 December 2026).
 
 Deviations from the Better Buildings plan: tower windows are flat quads in front of the wall rather than
 recessed; no separate cast-iron material; no colour bands on the Empire State crown; shop bays can be as
@@ -182,6 +182,12 @@ example `npx http-server WebBuild` or `python -m http.server -d WebBuild`.
   driving the evening.
 - Teleporting the player into the elevator car never registers the car's zone, so the arrival fires at
   once. Teleport outside the doors and walk in with the CharacterController instead.
+- **Black screen in the web build** with "Cannot create required material because shader is null" in the
+  browser console means URP's own blit and copy shaders were left out. The build takes them from the
+  imported `Assets/Settings/UniversalRenderPipelineGlobalSettings.asset`, and the Editor can re-save that
+  file with an empty `m_RuntimeSettings` list. Keep the committed version (`git checkout` it), reimport
+  it or restart the Editor, and build with Clean Build Cache. The build report should list
+  `Shaders/Utils/CoreBlit.shader`. Always load the build in a browser before publishing it.
 
 ## 6. Command-line automation (optional)
 
