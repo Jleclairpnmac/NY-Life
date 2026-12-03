@@ -41,6 +41,8 @@ namespace NycGame.EditorTools
             ConfigureQuality();
             PropLibrary.RebuildAll();
             SuitedManBuilder.BuildPrefab();
+            GiftPropBuilder.BuildAll();
+            PartyGuestBuilder.BuildAll();
 
             BuildPenthouseScene();
             BuildCityScene();
@@ -81,13 +83,16 @@ namespace NycGame.EditorTools
             var assets = LifeAssetBuilder.BuildAll();
             var shopInteriors = CityBuilder.Build(layout, world, assets.people);
             SkylineRing.Build(layout.CreateGrid(), layout.seed, world);
-            HeroTowerBuilder.Build(world);
+            var elevator = HeroTowerBuilder.Build(world);
             var network = NycGame.Life.RoadNetwork.Build(layout.CreateGrid(), layout.sidewalkWidth);
             var furniture = StreetFurnitureBuilder.Build(network, world, layout.seed);
+            DayCycleBuilder.Build(world, sun, volume, cityProbes, RenderSettings.skybox);
 
             var player = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(SuitedManBuilder.PrefabPath));
             player.transform.SetPositionAndRotation(HeroLayout.PlayerSpawn, Quaternion.identity);
             var camera = CreateCameraRig(player);
+            StorySetup.Build(player, camera, elevator);
+            FireworksBuilder.Build(world);
 
             var audio = new GameObject("AmbientAudio").AddComponent<AmbientAudio>();
             SerializedTools.Set(audio, "areaTracker", player.GetComponent<AreaTracker>());
@@ -241,7 +246,7 @@ namespace NycGame.EditorTools
             var sky = SkyboxMaterial(azimuth);
             RenderSettings.skybox = sky;
             RenderSettings.ambientMode = AmbientMode.Skybox;
-            RenderSettings.ambientIntensity = 1.05f;
+            RenderSettings.ambientIntensity = 1.4f; // lifts the shaded street so the dark suit reads against the pavement
             RenderSettings.defaultReflectionMode = DefaultReflectionMode.Skybox;
             RenderSettings.reflectionIntensity = 1f;
             return sun;

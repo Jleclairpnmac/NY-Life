@@ -1,7 +1,8 @@
 Shader "NycGame/FarFacade"
 {
     // One material for the whole distant ring. Vertex colour RGB = facade tint, A = building hash.
-    // Windows are a world-space grid; faces pointing up are plain roof.
+    // Windows are a world-space grid; faces pointing up are plain roof. At night (NycNight.hlsl globals)
+    // more cells switch on as the ignition ripple passes them.
     Properties
     {
         _WindowSize ("Window Cell (m)", Vector) = (2.2, 3.5, 0, 0)
@@ -37,6 +38,7 @@ Shader "NycGame/FarFacade"
             #pragma fragment frag
             #pragma multi_compile_fog
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "NycNight.hlsl"
 
             struct Attributes
             {
@@ -82,21 +84,28 @@ Shader "NycGame/FarFacade"
                 if (N.y > 0.5)
                     return half4(MixFog(_RoofColor.rgb * lighting, input.fog), 1);
 
-                float along = abs(N.z) > abs(N.x) ? input.positionWS.x : input.positionWS.z;
+                bool alongX = abs(N.z) > abs(N.x);
+                float along = alongX ? input.positionWS.x : input.positionWS.z;
                 float2 g = float2(along, input.positionWS.y) / _WindowSize.xy;
                 float2 cell = floor(g);
                 float2 f = frac(g);
                 float mask = step(0.2, f.x) * step(f.x, 0.8) * step(0.25, f.y) * step(f.y, 0.8);
 
                 float building = input.color.a * 255.0;
-                float lit = step(Hash(float3(cell, building + _Seed)), _LitShare);
+                float3 center = input.positionWS;
+                if (alongX) center.x = (cell.x + 0.5) * _WindowSize.x; else center.z = (cell.x + 0.5) * _WindowSize.x;
+                center.y = (cell.y + 0.5) * _WindowSize.y;
+                float2 ignite = NycIgnite(center, Hash(float3(cell.yx, building + 11.0)));
+                float share = _LitShare + (ignite.x > 0 ? _NycLit.w : _NycLit.z) * (1.0 - _LitShare);
+                float scale = ignite.x > 0 ? ignite.y * (1.0 + _NycLit.y) : 1.0 - _NycLit.x;
+                float lit = step(Hash(float3(cell, building + _Seed)), share);
 
                 // Past ~2 cells per pixel the grid would shimmer: fade to its average coverage.
                 float2 w = fwidth(g);
                 float fade = saturate(max(w.x, w.y) * 2.0 - 0.5);
                 const float coverage = 0.6 * 0.55;
                 mask = lerp(mask, coverage, fade);
-                float glow = lerp(lit * mask, _LitShare * coverage, fade);
+                float glow = lerp(lit * mask, share * coverage, fade) * scale;
 
                 half3 wall = input.color.rgb * lighting;
                 half3 glass = input.color.rgb * 0.3 * lighting + SampleSH(float3(0, 1, 0)) * 0.08;

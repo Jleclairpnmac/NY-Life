@@ -378,7 +378,7 @@ namespace NycGame.EditorTools
             return b.size.z;
         }
 
-        static Bounds BakedWorldBounds(SkinnedMeshRenderer smr)
+        internal static Bounds BakedWorldBounds(SkinnedMeshRenderer smr)
         {
             var baked = new Mesh();
             smr.BakeMesh(baked, true);

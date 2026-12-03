@@ -1,4 +1,8 @@
+using System.Collections.Generic;
+using System.Linq;
+using NycGame.Story;
 using NycGame.World;
+using UnityEditor;
 using UnityEngine;
 using L = NycGame.EditorTools.HeroLayout;
 
@@ -88,9 +92,66 @@ namespace NycGame.EditorTools
             foreach (var (lx, lz) in new[] { (409f, 304f), (421f, 304f), (409f, 314f), (421f, 314f) })
                 HeroTowerBuilder.PointLight(lights, new Vector3(lx, top - 0.6f, lz), 9f, 2.2f);
 
+            BuildParty(root, y);
+
             HeroTowerBuilder.Probe(root, "PenthouseProbe", new Vector3(r.center.x, y + 2.7f, r.center.y), new Vector3(r.width, top - y, r.height));
             HeroTowerBuilder.Zone(root, "PenthouseZone", Area.Penthouse, 5, new Vector3(r.xMin, y, r.yMin), new Vector3(r.xMax, top, r.yMax));
             HeroTowerBuilder.Zone(root, "TerraceZone", Area.Terrace, 3, new Vector3(t.xMin, y, t.yMin), new Vector3(t.xMax, y + 6f, t.yMax));
+        }
+
+        /// <summary>
+        /// Guests in small groups on the west terrace (facing the sunset) and two at the bar, plus a
+        /// hidden spot for each gift that <see cref="PartyRoom"/> shows once the player brings it.
+        /// </summary>
+        static void BuildParty(Transform root, float y)
+        {
+            var partyGo = new GameObject("Party");
+            partyGo.transform.SetParent(root, false);
+            var party = partyGo.AddComponent<PartyRoom>();
+
+            var prefabs = AssetDatabase.FindAssets("t:Prefab Guest_", new[] { GuestFolder })
+                .Select(g => AssetDatabase.GUIDToAssetPath(g)).OrderBy(p => p)
+                .Select(p => AssetDatabase.LoadAssetAtPath<GameObject>(p)).Where(p => p != null).ToArray();
+            var guests = new List<GuestReaction>();
+            if (prefabs.Length == 0) Debug.LogError($"[NYC] No party guest prefabs in {GuestFolder}");
+            else
+            {
+                // (x, z, yaw): two groups at the west rail either side of the player's spot, two at the bar.
+                var spots = new[]
+                {
+                    (402.4f, 300.6f, -70f), (403.6f, 299.4f, -40f), (404.2f, 301.4f, -100f),
+                    (402.6f, 314.2f, -110f), (403.9f, 315.6f, -150f), (402.5f, 316.4f, -80f),
+                    (411.2f, 314.4f, 20f), (413.0f, 314.2f, -20f),
+                };
+                for (int i = 0; i < spots.Length; i++)
+                {
+                    var (gx, gz, yaw) = spots[i];
+                    var guest = (GameObject)PrefabUtility.InstantiatePrefab(prefabs[i % prefabs.Length], partyGo.transform);
+                    guest.transform.SetPositionAndRotation(new Vector3(gx, y, gz), Quaternion.Euler(0f, yaw, 0f));
+                    var reaction = guest.GetComponent<GuestReaction>();
+                    if (reaction != null) guests.Add(reaction);
+                }
+            }
+            party.guests = guests.ToArray();
+
+            // Gift spots: bouquet on the bar, pizza on the sunset-lounge table, bottle by the stools.
+            party.giftSpots = new[]
+            {
+                GiftSpot(Gift.Flowers, partyGo.transform, new Vector3(416.5f, y + 1.1f, 316.65f), 20f),
+                GiftSpot(Gift.Pizza, partyGo.transform, new Vector3(407.5f, y + 0.4f, 312f), 12f),
+                GiftSpot(Gift.Wine, partyGo.transform, new Vector3(411.6f, y + 1.1f, 316.6f), 0f),
+            };
+        }
+
+        const string GuestFolder = PartyGuestBuilder.Folder;
+
+        static GameObject GiftSpot(Gift gift, Transform parent, Vector3 position, float yaw)
+        {
+            var prefab = GiftPropBuilder.Load(gift);
+            if (prefab == null) { Debug.LogError($"[NYC] Missing gift prefab {gift}"); return null; }
+            var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab, parent);
+            go.transform.SetPositionAndRotation(position, Quaternion.Euler(0f, yaw, 0f));
+            return go;
         }
     }
 }

@@ -98,7 +98,12 @@ namespace NycGame.Tests
                     Assert.That(w.room, Is.InRange(0, 11)); Assert.That(w.blind, Is.InRange(0f, 1f));
                     total++; if (w.lit) lit++;
                 }
-                foreach (var s in l.shops) { Assert.That(s.sign, Is.InRange(0, 15)); Assert.That(s.gate, Is.InRange(0f, 1f)); }
+                foreach (var s in l.shops)
+                {
+                    Assert.That(s.sign, Is.InRange(0, 15)); Assert.That(s.gate, Is.InRange(0f, 1f));
+                    // PIZZA, WINE & LIQUOR, FLORIST and BAR only hang over the walk-in gift shops.
+                    if (!s.enterable) CollectionAssert.DoesNotContain(new[] { 1, 7, 9, 13 }, s.sign);
+                }
             }
             Assert.That(lit / (float)total, Is.InRange(0.14f, 0.26f));
         }
