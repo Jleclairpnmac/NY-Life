@@ -12,9 +12,9 @@ A camera sweeps in over the river toward Midtown at golden hour, and NEW YORK si
 Click, and the shot glides down to a man in a black suit on the Meridian's plaza. His phone buzzes:
 Mara is throwing a rooftop party at the Meridian at sunset. The sun really is going down. He can head
 straight up, or first pick up flowers, pizza or wine at the shops nearby, each a small, satisfying
-moment. The elevator ride is an exterior shot climbing the tower as the city falls away. On the
+moment. The elevator ride stays inside the car as the floor counter climbs. On the
 terrace the sun touches the horizon, and the city switches on in a ripple that starts at the
-Meridian and runs out to the edge of the skyline. Then the fireworks start over the river. The
+Meridian and runs out to the edge of the skyline. Then the fireworks rise from the horizon. The
 guests cheer, a short card sums up the evening, and the player can keep walking the city at night.
 
 ## 2. Rules carried over from earlier games
@@ -53,7 +53,7 @@ guests cheer, a short card sums up the evening, and the player can keep walking 
 | Player character: the Quaternius `Man_Suit` rig with Idle/Walk/Run blend and Jump/Fall/Land, a white shirt, a right-hand carry socket; party guest prefabs with Idle and Clapping | `Editor/Player/PlayerRigBuilder.cs`, `Editor/Player/SuitedManBuilder.cs`, `Editor/Life/PartyGuestBuilder.cs`, `Runtime/Player/PlayerAnimator.cs` | Character |
 | Day cycle: sun, sky, ambient, fog, reflections, window shaders, street lamps and their light pools, car lights, and the ignition ripple | `Runtime/Look/DayCycle.cs`, `Shaders/FarFacade.shader`, `Shaders/InteriorWindow.shader`, `Runtime/Look/LampPools.cs` and similar | Day cycle |
 | Fireworks and the evening's sounds: shells, bursts, distance-delayed booms, chime, phone buzz, cheer, power-on swell, a procedural music pad for the finale | `Runtime/Fx/Fireworks.cs`, `Runtime/Audio/EveningSounds.cs`, `Runtime/Audio/EveningMusic.cs` | Fireworks |
-| Run state, opening flyover, elevator shot, finale direction, errands, guests in the penthouse, HUD (clock, phone, gift tray, letterbox, end card), camera feel, WorldBuilder wiring | `Runtime/Story/*`, `Runtime/UI/GameUI.cs`, `Runtime/Player/CameraFeel.cs`, `Editor/WorldBuilder.cs`, `Editor/Hero/PenthouseBuilder.cs` | Director |
+| Run state, opening flyover, elevator ride, finale direction, errands, guests in the penthouse, HUD (clock, phone, gift tray, letterbox, end card), camera feel, WorldBuilder wiring | `Runtime/Story/*`, `Runtime/UI/GameUI.cs`, `Runtime/Player/CameraFeel.cs`, `Editor/WorldBuilder.cs`, `Editor/Hero/PenthouseBuilder.cs` | Director |
 
 ## 5. Interfaces between systems
 
@@ -106,8 +106,9 @@ for a bouquet, a pizza box and a wine bottle. Buying one plays a chime, the cler
 pops into the right hand and an icon pops into the gift tray. Gifts are optional, and each one
 shows at the party: the bouquet on the bar, the pizza on the table, the bottle by the stools.
 
-**Elevator.** During the 9 s ride a second camera rises with the car along the south facade 35 m
-out, looking across the skyline. At the doors it blends back.
+**Elevator.** The camera stays inside the car for the 9 s ride, and a floor counter at the top left
+counts up to the penthouse. (The first version cut to a camera climbing the south facade outside. From
+there the car floor flickered and the player camera escaped through the tower walls, so it was cut.)
 
 **Finale (on time).** On the first step onto the terrace:
 
@@ -115,7 +116,7 @@ out, looking across the skyline. At the doors it blends back.
 2. The sun goes down over 14 s, `Day` going from about 0.5 to 0.85.
 3. At the sun's last light, `Ignite(Meridian, 6 s)`: the window ripple, lamps and light pools,
    plus `PowerOn`.
-4. Music in, guests cheer, fireworks over the river.
+4. Music in, guests cheer, fireworks rise from the horizon 1.2 km west, past the edge of the city.
 5. Letterbox out and control returns.
 6. 20 s after control returns, once the fireworks have finished, the end card shows: the time, on time or late, and gifts brought out of 3. It offers
    Keep exploring and Play again.
@@ -127,8 +128,7 @@ lamps, windows and car lights.
 
 - Sprinting widens the FOV from 60 to 67 over 0.25 s.
 - A hard landing fires a small Cinemachine impulse.
-- The opening, elevator and finale shots blend, never cut, except for the cut into the elevator
-  shot, which reads as an edit.
+- The opening and finale shots blend, never cut.
 
 ## 8. Verification
 

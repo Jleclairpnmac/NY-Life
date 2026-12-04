@@ -414,6 +414,8 @@ namespace NycGame.EditorTools
         {
             float cx = L.Center.x, carZ = L.CarRect.center.y, half = L.DoorWidth / 2f;
             float[] stops = { Y0, L.PenthouseFloor };
+            // The car floor stops 1 cm above the sidewalk and the setback roof that run under it, so they never flicker.
+            float[] carStops = { stops[0] + 0.01f, stops[1] + 0.01f };
 
             var rig = new GameObject("Elevator").transform;
             rig.SetParent(tower, false);
@@ -422,7 +424,7 @@ namespace NycGame.EditorTools
             // Car (local space: floor at y = 0, door plane at z = -1.3).
             var car = new GameObject("Car").transform;
             car.SetParent(rig, false);
-            car.position = new Vector3(cx, stops[0], carZ);
+            car.position = new Vector3(cx, carStops[0], carZ);
             var body = car.gameObject.AddComponent<Rigidbody>();
             body.isKinematic = true;
             body.useGravity = false;
@@ -478,6 +480,9 @@ namespace NycGame.EditorTools
             carLight.transform.localPosition = new Vector3(0f, h - 0.3f, 0f);
 
             Button(car, "CarPanel", ElevatorButton.Kind.Panel, 0, elevator, new Vector3(w - 0.25f, 1.2f, -0.75f), new Vector3(w - 0.045f, 1.2f, -0.75f), local: true);
+            // Its own layer lets the ride draw only the cabin (see Elevator.ShowOnlyCar).
+            int carLayer = LayerMask.NameToLayer("Elevator");
+            foreach (var part in car.GetComponentsInChildren<Transform>(true)) part.gameObject.layer = carLayer;
 
             // Landings.
             var leftDoors = new Transform[2];
@@ -502,7 +507,7 @@ namespace NycGame.EditorTools
             SerializedTools.Set(elevator, "carDoorRight", carDoorR);
             SerializedTools.Set(elevator, "landingDoorLeft", leftDoors);
             SerializedTools.Set(elevator, "landingDoorRight", rightDoors);
-            SerializedTools.Set(elevator, "stopHeights", new List<float>(stops));
+            SerializedTools.Set(elevator, "stopHeights", new List<float>(carStops));
             SerializedTools.Set(elevator, "topFloorNumber", L.PenthouseFloorNumber);
             SerializedTools.Set(elevator, "doorTravel", half + 0.01f);
             SerializedTools.Set(elevator, "doorSeconds", 1.2f);

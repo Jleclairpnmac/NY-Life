@@ -341,7 +341,8 @@ namespace NycGame.UI
             promptBox = Box("Prompt", new Vector2(0.5f, 0f), new Vector2(0f, 120f), new Vector2(520f, 64f), Panel);
             promptText = Label(promptBox.transform, "", 30, TextAlignmentOptions.Center);
 
-            floorBox = Box("Floor", new Vector2(0.5f, 1f), new Vector2(0f, -90f), new Vector2(220f, 80f), Panel);
+            // Top left, mirroring the clock: the top centre belongs to Mara's texts, which can arrive mid-ride.
+            floorBox = Box("Floor", new Vector2(0f, 1f), new Vector2(150f, -74f), new Vector2(220f, 80f), Panel);
             floorText = Label(floorBox.transform, "", 42, TextAlignmentOptions.Center);
             floorText.color = Accent;
             floorBox.SetActive(false);

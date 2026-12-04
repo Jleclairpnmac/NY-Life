@@ -37,6 +37,7 @@ namespace NycGame.EditorTools
             var sw = System.Diagnostics.Stopwatch.StartNew();
             EnsureLayer("Player");
             EnsureLayer("Glass");
+            EnsureLayer("Elevator");
             ConfigureProject();
             ConfigureQuality();
             PropLibrary.RebuildAll();
@@ -83,7 +84,7 @@ namespace NycGame.EditorTools
             var assets = LifeAssetBuilder.BuildAll();
             var shopInteriors = CityBuilder.Build(layout, world, assets.people);
             SkylineRing.Build(layout.CreateGrid(), layout.seed, world);
-            var elevator = HeroTowerBuilder.Build(world);
+            HeroTowerBuilder.Build(world);
             var network = NycGame.Life.RoadNetwork.Build(layout.CreateGrid(), layout.sidewalkWidth);
             var furniture = StreetFurnitureBuilder.Build(network, world, layout.seed);
             DayCycleBuilder.Build(world, sun, volume, cityProbes, RenderSettings.skybox);
@@ -91,7 +92,7 @@ namespace NycGame.EditorTools
             var player = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(SuitedManBuilder.PrefabPath));
             player.transform.SetPositionAndRotation(HeroLayout.PlayerSpawn, Quaternion.identity);
             var camera = CreateCameraRig(player);
-            StorySetup.Build(player, camera, elevator);
+            StorySetup.Build(player, camera);
             FireworksBuilder.Build(world);
 
             var audio = new GameObject("AmbientAudio").AddComponent<AmbientAudio>();

@@ -1,4 +1,3 @@
-using NycGame.Elevators;
 using NycGame.Player;
 using NycGame.Story;
 using NycGame.World;
@@ -8,12 +7,12 @@ using UnityEngine;
 namespace NycGame.EditorTools
 {
     /// <summary>
-    /// Adds the evening to the City scene: the run owner, the three directed cameras (opening,
-    /// elevator, finale) and the player camera's feel (sprint FOV, landing shake).
+    /// Adds the evening to the City scene: the run owner, the two directed cameras (opening, finale)
+    /// and the player camera's feel (sprint FOV, landing shake).
     /// </summary>
     public static class StorySetup
     {
-        public static Evening Build(GameObject player, GameObject mainCamera, Elevator elevator)
+        public static Evening Build(GameObject player, GameObject mainCamera)
         {
             var controller = player.GetComponent<PlayerController>();
             var brain = mainCamera.GetComponent<CinemachineBrain>();
@@ -22,9 +21,6 @@ namespace NycGame.EditorTools
             var rig = new GameObject("Story").transform;
 
             var opening = Cam("OpeningCamera", rig, 48f).gameObject.AddComponent<OpeningShot>();
-            var elevatorShot = Cam("ElevatorCamera", rig, 55f).gameObject.AddComponent<ElevatorShot>();
-            elevatorShot.elevator = elevator;
-            elevatorShot.player = controller;
             var finale = Cam("FinaleCamera", rig, 52f).gameObject.AddComponent<FinaleShot>();
 
             var evening = new GameObject("Evening").AddComponent<Evening>();

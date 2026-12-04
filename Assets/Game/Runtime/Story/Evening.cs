@@ -60,7 +60,8 @@ namespace NycGame.Story
         public Vector3 meridian = new Vector3(415f, 0f, 310f);
         public Vector3 terraceSpot = new Vector3(403.4f, 224f, 307.2f);
         public float terraceYaw = -90f;
-        public Vector3 showCenter = new Vector3(175f, 225f, 300f);
+        // 1.2 km west, past the far edge of the city: shells rise from behind the skyline and burst just above the horizon.
+        public Vector3 showCenter = new Vector3(-796f, 262f, 270f);
 
         public EveningState State { get; private set; } = EveningState.Opening;
         public Outcome Outcome { get; private set; }

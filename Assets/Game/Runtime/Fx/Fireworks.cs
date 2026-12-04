@@ -28,7 +28,7 @@ namespace NycGame.Fx
     /// Firework shells and bursts for the finale. Seven world-space particle layers are built once in Awake and fed
     /// with <see cref="ParticleSystem.Emit(ParticleSystem.EmitParams, int)"/>; rising shells, delayed sub-bursts and
     /// distance-delayed sounds live in fixed arrays, so a burst allocates nothing. Sizes are in metres for a show
-    /// watched from 400 to 800 m away.
+    /// watched from about 450 m away; <see cref="PlayShow"/> scales a farther show up to match.
     /// </summary>
     public class Fireworks : MonoBehaviour
     {
@@ -61,6 +61,10 @@ namespace NycGame.Fx
         // Shells rise on a stylised arc: with this gravity a shell bursts at a quarter of its launch speed.
         const float ShellGravity = 36f;
 
+        // Burst sizes, star sizes and gravity are tuned for a show this far away. A show placed farther out is scaled up
+        // whole (offsets, radii, star sizes and gravity alike), so it keeps its shape and fills the same part of the sky.
+        const float DesignDistance = 450f;
+
         enum Layer { Shell, Spark, Star, Streak, Willow, Glitter, Flash }
 
         // Per layer: gravity (m/s^2) and linear drag (1/s). A star launched at speed v coasts out to v / drag metres,
@@ -78,7 +82,7 @@ namespace NycGame.Fx
         struct Flight
         {
             public Vector3 from, velocity;
-            public float age, duration, sparkDebt, scale;
+            public float age, duration, sparkDebt, scale, gravity;
             public int style;
             public Color color, accent;
         }
@@ -121,6 +125,7 @@ namespace NycGame.Fx
         float showClock;
         bool showRunning;
         Vector3 showCenter, showRight, showForward;
+        float reach = 1f;
 
         float flash, lingerUntil;
         Color flashColor = Color.white;
@@ -169,10 +174,39 @@ namespace NycGame.Fx
             showForward = forward.sqrMagnitude > 1f ? forward.normalized : Vector3.forward;
             showRight = Vector3.Cross(Vector3.up, showForward);
             showCenter = center;
+            FitToDistance((center - ViewerPosition()).magnitude);
             show = Schedule(seed + shows++, seconds);
             showIndex = 0;
             showClock = 0f;
             showRunning = show.Count > 0;
+        }
+
+        /// <summary>
+        /// Scales gravity and brightness to a show <paramref name="distance"/> metres away. The gain makes up what the
+        /// scene's fog takes: without it a show past the city shrinks to faint dots, while real shells cut through haze.
+        /// </summary>
+        void FitToDistance(float distance)
+        {
+            reach = Mathf.Max(1f, distance / DesignDistance);
+            float clear = 1f;
+            if (RenderSettings.fog)
+            {
+                float d = RenderSettings.fogDensity * distance;
+                clear = RenderSettings.fogMode == FogMode.Exponential ? Mathf.Exp(-d)
+                    : RenderSettings.fogMode == FogMode.ExponentialSquared ? Mathf.Exp(-d * d)
+                    : Mathf.Clamp01((RenderSettings.fogEndDistance - distance) / Mathf.Max(1f, RenderSettings.fogEndDistance - RenderSettings.fogStartDistance));
+            }
+            var block = new MaterialPropertyBlock();
+            int baseColorId = Shader.PropertyToID("_BaseColor");
+            for (int i = 0; i < layers.Length; i++)
+            {
+                if (layers[i] == null) continue;
+                var main = layers[i].main;
+                main.gravityModifier = LayerGravity[i] * reach / Mathf.Max(0.01f, -Physics.gravity.y);
+                float gain = LayerGain[i] * brightness / Mathf.Max(0.25f, clear);
+                block.SetVector(baseColorId, new Vector4(gain, gain, gain, 1f));
+                layers[i].GetComponent<ParticleSystemRenderer>().SetPropertyBlock(block);
+            }
         }
 
         /// <summary>Launches one shell from <paramref name="from"/> that bursts at <paramref name="burstAt"/>.</summary>
@@ -347,9 +381,10 @@ namespace NycGame.Fx
 
         void LaunchEvent(ShowEvent e, Vector3 ear)
         {
-            var burst = showCenter + showRight * e.offset.x + Vector3.up * e.offset.y + showForward * e.offset.z;
-            var from = new Vector3(burst.x + Range(-18f, 18f), Mathf.Min(launchHeight, burst.y - 40f), burst.z + Range(-18f, 18f));
-            Launch(from, burst, e.style, ColorAt(e.color), ColorAt(e.accent), e.scale, ear);
+            var burst = showCenter + (showRight * e.offset.x + Vector3.up * e.offset.y + showForward * e.offset.z) * reach;
+            float drift = 18f * reach;
+            var from = new Vector3(burst.x + Range(-drift, drift), Mathf.Min(launchHeight, burst.y - 40f * reach), burst.z + Range(-drift, drift));
+            Launch(from, burst, e.style, ColorAt(e.color), ColorAt(e.accent), e.scale * reach, ear);
         }
 
         void Launch(Vector3 from, Vector3 burstAt, int style, Color color, Color accent, float scale, Vector3 ear)
@@ -360,18 +395,19 @@ namespace NycGame.Fx
                 Burst(style, burstAt, color, accent, scale, ear);
                 return;
             }
+            float gravity = ShellGravity * reach;
             float rise = Mathf.Max(20f, burstAt.y - from.y);
-            float duration = Mathf.Sqrt(1.2f * rise / ShellGravity);
+            float duration = Mathf.Sqrt(1.2f * rise / gravity);
             var velocity = (burstAt - from) / duration;
-            velocity.y += 0.5f * ShellGravity * duration;   // reaches burstAt.y exactly at t = duration
-            flights[flightCount++] = new Flight { from = from, velocity = velocity, duration = duration, style = style, color = color, accent = accent, scale = scale };
+            velocity.y += 0.5f * gravity * duration;   // reaches burstAt.y exactly at t = duration
+            flights[flightCount++] = new Flight { from = from, velocity = velocity, duration = duration, style = style, color = color, accent = accent, scale = scale, gravity = gravity };
             EmitOne(Layer.Shell, from, velocity, 2.6f, duration, Color.Lerp(SparkGold, color, style == Palm ? 0.1f : 0.3f));
             QueueSound(SoundWhoosh, from, 0f, ear);
         }
 
-        static Vector3 ShellPosition(in Flight f, float t) => f.from + f.velocity * t + Vector3.down * (0.5f * ShellGravity * t * t);
+        static Vector3 ShellPosition(in Flight f, float t) => f.from + f.velocity * t + Vector3.down * (0.5f * f.gravity * t * t);
 
-        static Vector3 ShellVelocity(in Flight f, float t) => f.velocity + Vector3.down * (ShellGravity * t);
+        static Vector3 ShellVelocity(in Flight f, float t) => f.velocity + Vector3.down * (f.gravity * t);
 
         void Burst(int style, Vector3 at, Color color, Color accent, float scale, Vector3 ear)
         {
@@ -530,7 +566,7 @@ namespace NycGame.Fx
         {
             emit.position = position;
             emit.velocity = velocity;
-            emit.startSize = size;
+            emit.startSize = layer == Layer.Flash ? size : size * reach;   // the flash is sized from the already scaled radius
             emit.startLifetime = lifetime;
             emit.startColor = color;
             layers[(int)layer].Emit(emit, 1);
@@ -542,7 +578,7 @@ namespace NycGame.Fx
             subs[subCount++] = new SubBurst
             {
                 kind = kind, origin = origin, velocity = velocity, age = age, due = Time.time + age,
-                drag = LayerDrag[(int)layer], gravity = LayerGravity[(int)layer], color = color, scale = scale,
+                drag = LayerDrag[(int)layer], gravity = LayerGravity[(int)layer] * reach, color = color, scale = scale,
             };
         }
 

@@ -56,14 +56,15 @@ Four design specs live in `docs/superpowers/specs/`, and the first three have im
      west and east of the Meridian. Each has a counter gift; the bouquet and pizza box are carried in a
      bent right arm, and each gift shows at the party.
    - The player is the Quaternius `Man_Suit` rig with idle/walk/run, jump and land; party guests clap.
-   - An exterior elevator shot climbs the south facade with a floor counter.
+   - The elevator ride stays inside the car, with a floor counter at the top left.
    - The terrace finale: a crane shot from beside him at the rail, a 14 s sunset driven by `DayCycle`
      (sky, sun, fog, window shaders, lamps, car lights), the ignition ripple out from the Meridian,
-     music, cheering guests, and a fireworks show (`Fireworks`).
+     music, cheering guests, and a fireworks show (`Fireworks`) launched 1.2 km west, past the edge of
+     the city, so the shells rise from the horizon behind the skyline.
      The end card waits for the show to finish. Fireworks repeat every 90 s at night while up high.
    - Running late sets the sun wherever the player is; the fireworks still play on the terrace.
 
-The web build in `docs/` matches the Golden Hour code (109,407,984 bytes, built 3 December 2026).
+The web build in `docs/` matches the Golden Hour code (109,462,788 bytes, built 3 December 2026).
 
 Deviations from the Better Buildings plan: tower windows are flat quads in front of the wall rather than
 recessed; no separate cast-iron material; no colour bands on the Empire State crown; shop bays can be as
@@ -182,6 +183,14 @@ example `npx http-server WebBuild` or `python -m http.server -d WebBuild`.
   driving the evening.
 - Teleporting the player into the elevator car never registers the car's zone, so the arrival fires at
   once. Teleport outside the doors and walk in with the CharacterController instead.
+- The elevator shaft runs through the tower's solid collider blocks, so during the ride the camera's
+  wall check starts inside them and throws the camera out of the car. While the player rides,
+  `CameraZoom` checks only the `Elevator` layer and turns off follow damping, and `Elevator` makes the
+  camera draw only the car and the player. The car's floor stops 1 cm above the sidewalk and the setback
+  roof, because two floors in the same plane flicker.
+- The fireworks are sized for a show 450 m away. `Fireworks.FitToDistance` scales the layout, star
+  sizes and gravity by the real distance and brightens the stars against the fog, so
+  `Evening.showCenter` can move without retuning.
 - **Black screen in the web build** with "Cannot create required material because shader is null" in the
   browser console means URP's own blit and copy shaders were left out. The build takes them from the
   imported `Assets/Settings/UniversalRenderPipelineGlobalSettings.asset`, and the Editor can re-save that
