@@ -497,10 +497,17 @@ namespace NycGame.UI
                     () => { settings.Quality = level; RefreshSettingsWidgets(); });
             }
 
-            MakeButton(panel.transform, "RESUME", new Vector2(0f, -540f), new Vector2(300f, 64f), 30, () =>
+            MakeButton(panel.transform, "RESUME", new Vector2(-150f, -540f), new Vector2(280f, 64f), 30, () =>
             {
                 settings.Save();
                 SetMode(Mode.Playing);
+            });
+            MakeButton(panel.transform, "PLAY AGAIN", new Vector2(150f, -540f), new Vector2(280f, 64f), 30, () =>
+            {
+                settings.Save();
+                Time.timeScale = 1f;
+                AudioListener.pause = false;
+                UnityEngine.SceneManagement.SceneManager.LoadScene(0);
             });
         }
 
