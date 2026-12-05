@@ -6,7 +6,13 @@ using UnityEngine;
 
 namespace NycGame.EditorTools
 {
-    public enum Prop { StreetLamp, Hydrant, TrashCan, Planter, PottedPlant, Sofa, CoffeeTable, BarStool, LoungeChair }
+    public enum Prop
+    {
+        StreetLamp, Hydrant, TrashCan, Planter, PottedPlant, Sofa, CoffeeTable, BarStool, LoungeChair,
+        // Penthouse (Art Deco kit)
+        SofaVelvet, SofaWine, ArmChairVelvet, ArmChairLeather, DiningTable, DiningChair,
+        ArtFancy, ArtTall, ArtWide, Daybed, FirePit, SideTable,
+    }
 
     /// <summary>
     /// Turns the Poly Haven FBX files into clean prefabs: chosen parts merged into one mesh (one submesh per
@@ -28,7 +34,14 @@ namespace NycGame.EditorTools
             public bool collider = true;
             public bool castShadows;
             public System.Func<string, bool> include = _ => true;
+            public System.Func<string, bool> keepMaterial = _ => true;
+            public (string name, Color color)? tint;   // recolours the light, unsaturated fabric in the texture
+            public int webTexture = 512;
         }
+
+        static readonly (string, Color) Emerald = ("emerald", new Color(0.05f, 0.26f, 0.16f));
+        static readonly (string, Color) Wine = ("wine", new Color(0.34f, 0.04f, 0.09f));
+        static readonly (string, Color) Cognac = ("cognac", new Color(0.45f, 0.25f, 0.13f));
 
         // The street props are repeated hundreds of times, so they skip shadows and cull early; the lamp is
         // modeled procedurally because the Poly Haven lamp is ~30k triangles.
@@ -43,6 +56,18 @@ namespace NycGame.EditorTools
             [Prop.CoffeeTable] = new Spec { model = "modern_coffee_table_01", height = 0.4f, cullScreen = 0.01f, castShadows = true },
             [Prop.BarStool] = new Spec { model = "bar_chair_round_01", height = 0.78f, cullScreen = 0.01f, castShadows = true },
             [Prop.LoungeChair] = new Spec { model = "mid_century_lounge_chair", height = 0.95f, cullScreen = 0.01f, castShadows = true },
+            [Prop.SofaVelvet] = new Spec { model = "Sofa_01", height = 0.8f, cullScreen = 0.01f, castShadows = true, tint = Emerald },
+            [Prop.SofaWine] = new Spec { model = "Sofa_01", height = 0.8f, cullScreen = 0.01f, castShadows = true, tint = Wine },
+            [Prop.ArmChairVelvet] = new Spec { model = "ArmChair_01", height = 1.07f, cullScreen = 0.01f, castShadows = true, tint = Emerald, webTexture = 256 },
+            [Prop.ArmChairLeather] = new Spec { model = "ArmChair_01", height = 1.07f, cullScreen = 0.01f, castShadows = true, tint = Cognac, webTexture = 256 },
+            [Prop.DiningTable] = new Spec { model = "dining_table", height = 0.88f, cullScreen = 0.01f, castShadows = true },
+            [Prop.DiningChair] = new Spec { model = "GreenChair_01", height = 1.06f, cullScreen = 0.01f, castShadows = true, webTexture = 256 },
+            [Prop.ArtFancy] = new Spec { model = "fancy_picture_frame_01", height = 0.46f, cullScreen = 0.01f, collider = false, webTexture = 256 },
+            [Prop.ArtTall] = new Spec { model = "hanging_picture_frame_01", height = 0.84f, cullScreen = 0.01f, collider = false, webTexture = 256, keepMaterial = m => !m.EndsWith("_glass") },
+            [Prop.ArtWide] = new Spec { model = "hanging_picture_frame_02", height = 0.5f, cullScreen = 0.01f, collider = false, webTexture = 256, keepMaterial = m => !m.EndsWith("_glass") },
+            [Prop.Daybed] = new Spec { model = "vintage_day_bed", height = 1.13f, cullScreen = 0.01f, castShadows = true },
+            [Prop.FirePit] = new Spec { model = "stone_fire_pit", height = 0.39f, cullScreen = 0.01f, castShadows = true },
+            [Prop.SideTable] = new Spec { model = "side_table_01", height = 0.55f, cullScreen = 0.01f, castShadows = true, webTexture = 256 },
         };
 
         public static GameObject Get(Prop prop)
@@ -55,6 +80,16 @@ namespace NycGame.EditorTools
         {
             foreach (Prop prop in System.Enum.GetValues(typeof(Prop))) Build(prop);
             AssetDatabase.SaveAssets();
+        }
+
+        public static bool HasSpec(Prop prop) => Specs.ContainsKey(prop);
+
+        public static int TriangleCount(Prop prop)
+        {
+            var mesh = Get(prop).GetComponent<MeshFilter>().sharedMesh;
+            int n = 0;
+            for (int i = 0; i < mesh.subMeshCount; i++) n += (int)mesh.GetIndexCount(i) / 3;
+            return n;
         }
 
         static GameObject Build(Prop prop)
@@ -78,6 +113,7 @@ namespace NycGame.EditorTools
                 for (int sub = 0; sub < mesh.subMeshCount; sub++)
                 {
                     string matName = renderer.sharedMaterials[Mathf.Min(sub, renderer.sharedMaterials.Length - 1)].name;
+                    if (!spec.keepMaterial(matName)) continue;
                     if (!groups.TryGetValue(matName, out var list)) groups[matName] = list = new List<CombineInstance>();
                     list.Add(new CombineInstance { mesh = mesh, subMeshIndex = sub, transform = toRoot });
                 }
@@ -106,7 +142,7 @@ namespace NycGame.EditorTools
             foreach (var part in parts) Object.DestroyImmediate(part.mesh);
 
             combined = SaveMesh(combined, $"{MeshFolder}/Prop_{prop}.asset");
-            return SavePrefab(prop, spec, combined, names.Select(n => PropMaterial(spec.model, n)).ToArray());
+            return SavePrefab(prop, spec, combined, names.Select(n => PropMaterial(spec.model, n, spec.webTexture, spec.tint)).ToArray());
         }
 
         /// <summary>NYC-style post lamp: fluted base, pole, glowing lantern and cap, about 250 triangles.</summary>
@@ -183,16 +219,17 @@ namespace NycGame.EditorTools
             return existing;
         }
 
-        static Material PropMaterial(string model, string sourceName)
+        static Material PropMaterial(string model, string sourceName, int webTexture, (string name, Color color)? tint)
         {
             string safe = sourceName.Replace(' ', '_');
-            string path = $"{PropMaterialFolder}/{safe}.mat";
+            string matName = tint.HasValue ? $"{safe}_{tint.Value.name}" : safe;
+            string path = $"{PropMaterialFolder}/{matName}.mat";
             var existing = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (existing != null) return existing;
 
             string texDir = $"{ModelRoot}/{model}/textures";
             var m = MaterialLibrary.NewLit();
-            m.name = safe;
+            m.name = matName;
 
             if (safe.EndsWith("_glass"))
             {
@@ -211,8 +248,8 @@ namespace NycGame.EditorTools
                 string prefix = Directory.Exists(texDir) && Directory.GetFiles(texDir, safe + "_diff_*").Length > 0 ? safe : model;
                 string diff = Find(texDir, prefix, "diff");
                 string nor = Find(texDir, prefix, "nor_gl");
-                string rough = Find(texDir, prefix, "rough");
-                string metal = Find(texDir, prefix, "metal");
+                string rough = Find(texDir, prefix, "rough") ?? Find(texDir, prefix, "roughness");
+                string metal = Find(texDir, prefix, "metal") ?? Find(texDir, prefix, "metallic");
                 string alpha = Find(texDir, prefix, "alpha") ?? Find(texDir, model, "opacity");
                 bool cutout = alpha != null && (safe.Contains("leaves") || safe.Contains("fringe"));
 
@@ -224,9 +261,11 @@ namespace NycGame.EditorTools
                     m.SetFloat("_Cutoff", 0.45f);
                     m.SetFloat("_Cull", 0f);
                 }
+                else if (tint.HasValue)
+                    baseMap = Recolour(diff, tint.Value.color, $"{ProceduralTextures.Folder}/props/{matName}.png", webTexture);
                 else
                 {
-                    TextureTools.Configure(diff, TextureTools.Kind.Color, 1024, 512);
+                    TextureTools.Configure(diff, TextureTools.Kind.Color, 1024, webTexture);
                     baseMap = AssetDatabase.LoadAssetAtPath<Texture2D>(diff);
                 }
                 m.SetTexture("_BaseMap", baseMap);
@@ -234,12 +273,12 @@ namespace NycGame.EditorTools
 
                 if (nor != null)
                 {
-                    TextureTools.Configure(nor, TextureTools.Kind.Normal, 1024, 512);
+                    TextureTools.Configure(nor, TextureTools.Kind.Normal, 1024, webTexture);
                     m.SetTexture("_BumpMap", AssetDatabase.LoadAssetAtPath<Texture2D>(nor));
                 }
                 if (rough != null)
                 {
-                    var ms = TextureTools.BuildMetalSmoothness(rough, metal, $"{ProceduralTextures.Folder}/props/{safe}_ms.png", 512);
+                    var ms = TextureTools.BuildMetalSmoothness(rough, metal, $"{ProceduralTextures.Folder}/props/{safe}_ms.png", webTexture);
                     m.SetTexture("_MetallicGlossMap", ms);
                     m.SetFloat("_Smoothness", 1f);
                 }
@@ -250,6 +289,27 @@ namespace NycGame.EditorTools
             Directory.CreateDirectory(PropMaterialFolder);
             AssetDatabase.CreateAsset(m, path);
             return m;
+        }
+
+        /// <summary>
+        /// Copy of a diffuse map with the light, unsaturated upholstery turned to <paramref name="tint"/>,
+        /// keeping its shading; darker or coloured parts (wood, stitching) stay as they are.
+        /// </summary>
+        static Texture2D Recolour(string diff, Color tint, string outPath, int webTexture)
+        {
+            var px = TextureTools.ReadPixels(diff, out int w, out int h);
+            for (int i = 0; i < px.Length; i++)
+            {
+                var c = px[i];
+                float lum = c.r * 0.299f + c.g * 0.587f + c.b * 0.114f;
+                float sat = Mathf.Max(c.r, Mathf.Max(c.g, c.b)) - Mathf.Min(c.r, Mathf.Min(c.g, c.b));
+                float fabric = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.3f, 0.45f, lum)) * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.06f, 0.14f, sat)));
+                var dyed = tint * (lum / 0.6f);
+                dyed.a = 1f;
+                px[i] = Color.Lerp(c, dyed, fabric);
+            }
+            Directory.CreateDirectory(Path.GetDirectoryName(outPath));
+            return TextureTools.Save(px, w, h, outPath, TextureTools.Kind.Color, 1024, webTexture);
         }
 
         static string Find(string dir, string prefix, string map)

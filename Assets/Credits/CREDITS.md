@@ -25,3 +25,13 @@
 | Model | modern_coffee_table_01 | 1k | https://polyhaven.com/a/modern_coffee_table_01 |
 | Model | bar_chair_round_01 | 1k | https://polyhaven.com/a/bar_chair_round_01 |
 | Model | mid_century_lounge_chair | 1k | https://polyhaven.com/a/mid_century_lounge_chair |
+| Model | Sofa_01 | 1k | https://polyhaven.com/a/Sofa_01 |
+| Model | ArmChair_01 | 1k | https://polyhaven.com/a/ArmChair_01 |
+| Model | dining_table | 1k | https://polyhaven.com/a/dining_table |
+| Model | GreenChair_01 | 1k | https://polyhaven.com/a/GreenChair_01 |
+| Model | fancy_picture_frame_01 | 1k | https://polyhaven.com/a/fancy_picture_frame_01 |
+| Model | hanging_picture_frame_01 | 1k | https://polyhaven.com/a/hanging_picture_frame_01 |
+| Model | hanging_picture_frame_02 | 1k | https://polyhaven.com/a/hanging_picture_frame_02 |
+| Model | vintage_day_bed | 1k | https://polyhaven.com/a/vintage_day_bed |
+| Model | stone_fire_pit | 1k | https://polyhaven.com/a/stone_fire_pit |
+| Model | side_table_01 | 1k | https://polyhaven.com/a/side_table_01 |

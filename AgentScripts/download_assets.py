@@ -35,6 +35,16 @@ MODELS = {
     "modern_coffee_table_01": "1k",
     "bar_chair_round_01": "1k",
     "mid_century_lounge_chair": "1k",
+    "Sofa_01": "1k",
+    "ArmChair_01": "1k",
+    "dining_table": "1k",
+    "GreenChair_01": "1k",
+    "fancy_picture_frame_01": "1k",
+    "hanging_picture_frame_01": "1k",
+    "hanging_picture_frame_02": "1k",
+    "vintage_day_bed": "1k",
+    "stone_fire_pit": "1k",
+    "side_table_01": "1k",
 }
 
 
