@@ -5,7 +5,8 @@ Last updated: 5 December 2026.
 
 > **Where things stand right now:** the Luxury City project is under way. Phases 0 (night-lighting
 > fixes), 1 (Art Deco penthouse) and 2 (shops, plus the Empire State / pencil tower fixes) are done
-> and on `main`. Phase 3 (streets) is being built on `luxury-phase-3`. See section 2, item 6.
+> and on `main`. Phase 3 (streets) and the Meridian's grand lobby and forecourt are built and
+> committed on `luxury-phase-3`, waiting for a web build. See section 2, item 6.
 
 - Repo: https://github.com/clairity253/NY-Life (branch `main`)
 - Playable web build: GitHub Pages serves the `docs/` folder of `main`
@@ -104,8 +105,26 @@ Four design specs live in `docs/superpowers/specs/`, and the first three have im
      use `Mat.PaintCream` instead of the grimy plaster texture. The bar has a second `BoothLight`.
      Web build published in `docs/Build` (`totalSizeBytes` 115,929,829, browser check clean); merged to `main`.
    - **Phase 3, streets**: trees, sidewalk furniture, storefront dressing, an Art Deco plaza, holiday
-     decor (`DecorPlanner` / `DecorBuilder`). Plan `2026-12-05-luxury-city-phase-3.md`; code being
-     written on `luxury-phase-3` (not yet compiled or checked).
+     decor (`DecorPlanner` / `DecorBuilder`). Plan `2026-12-05-luxury-city-phase-3.md`. Built and
+     checked in play mode (day and night) on `luxury-phase-3`; street trees carry night-only string
+     lights (`Mat.FairyLight`, near and far LOD).
+   - **Meridian grand arrival** (also on `luxury-phase-3`, `HeroTowerBuilder.Grandeur.cs`):
+     - Forecourt between the podium and the sidewalk: limestone paving, a red carpet, two reflecting
+       pools (`WestPool` / `EastPool`) with tiered fountains, arcing jets and lit rims, and trees in
+       marble planters with benches. Bronze-trellised living walls cover the blank side walls of the
+       hero side lots (x = 389 and 441). The two street lamps stand at the carpet's start. The old
+       z = 272 planters are gone.
+     - Lobby: coffered ceiling (`Mat.CofferCeiling`, glows softly), four crystal chandeliers down
+       the nave, DecoFan reliefs (desk wall, lounge wall, over both elevators), marble pilasters
+       with sconces, a brass compass medallion, floral urns, a lounge rug with floor lamps, desk
+       lanterns and a Christmas tree.
+     - The aisle x 412-418 from the door to the elevators stays clear (`MeridianForecourtTests`).
+     - Lighting fixes: the lobby is its own mesh (`LobbyStatic`) so its 4 point lights (now
+       15 intensity at y 5.95) aren't crowded out by the penthouse's lights. URP allows 4 extra
+       lights per object. A solid bronze band box used to hide the whole lobby ceiling; it is now
+       a perimeter ring.
+     - Next: web build, budget check (extra 30 MB allowed, `totalSizeBytes` <= 141,806,847),
+       publish, merge to `main`.
 
 The web build in `docs/` matches the Phase 2 code.
 
@@ -284,7 +303,7 @@ computer and is not needed. Opening the site in a normal browser is enough.
 ## 7. Resuming with an AI assistant
 
 Point it at this file and the specs and plans in `docs/superpowers/`. Resume Luxury City from the
-state in section 2, item 6: Phase 2 is shipped; carry out the Phase 3 plan
-(`docs/superpowers/plans/2026-12-05-luxury-city-phase-3.md`). After that, the realistic character needs its own spec and plan. Ask it to keep the
+state in section 2, item 6: Phase 2 is shipped; Phase 3 and the Meridian arrival are built on
+`luxury-phase-3` and need the web build, publish and merge. After that, the realistic character needs its own spec and plan. Ask it to keep the
 anonymous identity, keep `docs/index.html` and `docs/TemplateData`, never commit the Editor side
 effects listed in section 5, and push to `main` when each phase ships.

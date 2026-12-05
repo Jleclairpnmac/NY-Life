@@ -30,7 +30,7 @@ namespace NycGame.EditorTools
         static readonly Mat[] FacadeEmitters = { Mat.FarBrick, Mat.FarStone, Mat.FarGrey, Mat.FarGlass, Mat.CurtainBlue, Mat.CurtainBronze };
         public static readonly Mat[] LightEmitters = { Mat.WarmLight, Mat.SignBoard, Mat.GlassShelfLight, Mat.CrystalGlow, Mat.LanternGlow, Mat.LampShade };
         // Night-only: off by day, on with the street lamps at dusk, full once the ripple passes.
-        static readonly Mat[] FloodEmitters = { Mat.CrownLight, Mat.SpireLight, Mat.LimestoneFlood, Mat.LimestoneWash };
+        static readonly Mat[] FloodEmitters = { Mat.CrownLight, Mat.SpireLight, Mat.LimestoneFlood, Mat.LimestoneWash, Mat.FairyLight, Mat.PoolLight };
 
         public static DayCycle Build(Transform parent, Light sun, Volume volume, ReflectionProbe[] cityProbes, Material skybox)
         {

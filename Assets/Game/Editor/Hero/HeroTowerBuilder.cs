@@ -12,7 +12,7 @@ namespace NycGame.EditorTools
     /// Builds "The Meridian": podium, stone shaft, setback tier, glass penthouse shell with terrace and
     /// gold crown, the marble lobby, and the working elevator (car, doors, buttons) in the City scene.
     /// </summary>
-    public static class HeroTowerBuilder
+    public static partial class HeroTowerBuilder
     {
         const string MeshFolder = MaterialLibrary.GeneratedRoot + "/Meshes/Hero";
         const float Y0 = L.SidewalkTop;
@@ -36,10 +36,15 @@ namespace NycGame.EditorTools
             var mm = new MatMesh();
             BuildTowerBody(mm);
             BuildPodiumGround(mm);
-            BuildLobby(mm, tower);
+            // The lobby is its own object so its point lights aren't crowded out by the penthouse's
+            // (URP lights at most four additional lights per object).
+            var lobby = new MatMesh();
+            BuildLobby(lobby, tower);
             BuildPenthouseShell(mm);
             BuildCrown(mm);
             mm.CreateObject("TowerStatic", tower, $"{MeshFolder}/TowerStatic.asset");
+            lobby.CreateObject("LobbyStatic", tower, $"{MeshFolder}/LobbyStatic.asset");
+            BuildForecourt(tower);
 
             return BuildElevator(tower);
         }
@@ -136,7 +141,11 @@ namespace NycGame.EditorTools
             }
             // Bronze band where the lobby meets the podium stone.
             var p = L.PodiumRect;
-            mm.BoxMinMax(Mat.Bronze, new Vector3(p.xMin - 0.2f, LobbyTop - 0.3f, p.yMin - 0.2f), new Vector3(p.xMax + 0.2f, LobbyTop + 0.25f, p.yMax + 0.2f), 2f);
+            float b0 = LobbyTop - 0.3f, b1 = LobbyTop + 0.25f;
+            mm.BoxMinMax(Mat.Bronze, new Vector3(p.xMin - 0.2f, b0, p.yMin - 0.2f), new Vector3(p.xMax + 0.2f, b1, p.yMin), 2f);
+            mm.BoxMinMax(Mat.Bronze, new Vector3(p.xMin - 0.2f, b0, p.yMax), new Vector3(p.xMax + 0.2f, b1, p.yMax + 0.2f), 2f);
+            mm.BoxMinMax(Mat.Bronze, new Vector3(p.xMin - 0.2f, b0, p.yMin), new Vector3(p.xMin, b1, p.yMax), 2f);
+            mm.BoxMinMax(Mat.Bronze, new Vector3(p.xMax, b0, p.yMin), new Vector3(p.xMax + 0.2f, b1, p.yMax), 2f);
         }
 
         static void BuildPodiumGround(MatMesh mm)
@@ -195,7 +204,7 @@ namespace NycGame.EditorTools
 
             Horizontal(mm, Mat.Marble, x0, z0, x1, zb, floorY, true, 2.5f);
             Horizontal(mm, Mat.MarbleDark, 411f, z0 + 0.5f, 419f, zb - 1.5f, floorY + 0.003f, true, 2.5f);
-            Horizontal(mm, Mat.Plaster, x0, z0, x1, zb, ceil, false, 3f);
+            Horizontal(mm, Mat.CofferCeiling, x0, z0, x1, zb, ceil, false, 3f);
 
             // Walls: dark marble wainscot, white marble above, gold bands.
             const float wains = 1.3f;
@@ -241,9 +250,10 @@ namespace NycGame.EditorTools
                 Col(new Vector3(px - 0.66f, Y0, pz - 0.66f), new Vector3(px + 0.66f, LobbyTop, pz + 0.66f));
             }
 
-            // Ceiling light panels and cove.
-            foreach (var (lx, lz) in new[] { (409f, 292f), (421f, 292f), (409f, 303.5f), (421f, 303.5f), (415f, 297.5f) })
+            // Ceiling light panels (the nave between them holds the chandeliers).
+            foreach (var (lx, lz) in new[] { (409f, 292f), (421f, 292f), (409f, 303.5f), (421f, 303.5f) })
                 Horizontal(mm, Mat.WarmLight, lx - 1.2f, lz - 1.2f, lx + 1.2f, lz + 1.2f, ceil - 0.01f, false, 1f);
+            BuildLobbyGrandeur(mm, floorY, ceil);
 
             // Lobby enclosure colliders (back wall pieces and the solid core behind).
             Col(new Vector3(x0, Y0, zb), new Vector3(cx - half - 0.95f, LobbyTop, 332f));
@@ -272,7 +282,7 @@ namespace NycGame.EditorTools
             var lights = new GameObject("LobbyLights").transform;
             lights.SetParent(tower, false);
             foreach (var (lx, lz) in new[] { (409f, 292f), (421f, 292f), (409f, 303.5f), (421f, 303.5f) })
-                PointLight(lights, new Vector3(lx, LobbyTop - 1.2f, lz), 12f, 3.2f);
+                PointLight(lights, new Vector3(lx, LobbyTop - 2.2f, lz), 15f, 15f);
             Probe(tower, "LobbyProbe", new Vector3(r.center.x, Y0 + 4f, (z0 + zb) / 2f), new Vector3(r.width, L.LobbyHeight, zb - z0));
             Zone(tower, "LobbyZone", Area.Lobby, 2, new Vector3(x0, Y0, z0), new Vector3(x1, LobbyTop, zb));
         }

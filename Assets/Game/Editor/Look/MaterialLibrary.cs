@@ -37,6 +37,9 @@ namespace NycGame.EditorTools
         LimestoneWash,
         // Shop finishes
         SubwayTile, PaintSage, PaintBlush, Chalkboard, PaintCream, MirrorSilver,
+        // Street decor
+        Foliage, FoliageDark, Conifer, Bark, CastIron, KioskGreen, FairyLight, PoolLight, FountainWater,
+        FoliageLight, CofferCeiling,
     }
 
     /// <summary>
@@ -282,6 +285,28 @@ namespace NycGame.EditorTools
                 case Mat.PaintCream: m = Solid(new Color(0.86f, 0.81f, 0.7f), 0.2f); break;
                 // Shop interiors have no reflection probe, so a real (metallic) mirror would render black.
                 case Mat.MirrorSilver: m = Solid(new Color(0.66f, 0.68f, 0.7f), 0.92f); break;
+                case Mat.Foliage: m = Solid(new Color(0.17f, 0.3f, 0.1f), 0.12f); break;
+                case Mat.FoliageDark: m = Solid(new Color(0.11f, 0.22f, 0.08f), 0.12f); break;
+                case Mat.Conifer: m = Solid(new Color(0.04f, 0.15f, 0.07f), 0.15f); break;
+                case Mat.Bark: m = Solid(new Color(0.2f, 0.15f, 0.11f), 0.1f); break;
+                case Mat.CastIron: m = Solid(new Color(0.05f, 0.055f, 0.05f), 0.35f, 0.4f); break;
+                case Mat.KioskGreen: m = Solid(new Color(0.06f, 0.22f, 0.14f), 0.45f); break;
+                // Night only: lit with the ripple like the floodlights.
+                case Mat.FairyLight:
+                    m = Solid(new Color(1f, 0.85f, 0.6f), 0.6f);
+                    m.SetColor("_EmissionColor", new Color(1f, 0.78f, 0.45f) * 3.6f);
+                    break;
+                case Mat.PoolLight:
+                    m = Solid(new Color(0.8f, 0.92f, 1f), 0.8f);
+                    m.SetColor("_EmissionColor", new Color(0.55f, 0.85f, 1f) * 1.8f);
+                    break;
+                case Mat.FountainWater: m = Tiled(ProceduralTextures.Water(), 1.2f, 1.2f); break;
+                case Mat.FoliageLight: m = Solid(new Color(0.27f, 0.42f, 0.14f), 0.12f); break;
+                // The lobby lights hang below the coffer beams, so the coffers glow softly on their own.
+                case Mat.CofferCeiling:
+                    m = Solid(new Color(0.86f, 0.81f, 0.7f), 0.2f);
+                    m.SetColor("_EmissionColor", new Color(1f, 0.9f, 0.75f) * 0.2f);
+                    break;
                 default: m = Solid(Color.magenta, 0.5f); break;
             }
 

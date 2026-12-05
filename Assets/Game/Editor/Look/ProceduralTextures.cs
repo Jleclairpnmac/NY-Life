@@ -277,6 +277,29 @@ namespace NycGame.EditorTools
             return TextureTools.Save(color, size, size, $"{Folder}/subway_tile.png", TextureTools.Kind.Color, 256, 256);
         }
 
+        /// <summary>Tileable teal water with soft ripple highlights; alpha is smoothness (glossy).</summary>
+        public static Texture2D Water()
+        {
+            const int size = 256;
+            var deep = new Color(0.08f, 0.26f, 0.3f);
+            var crest = new Color(0.45f, 0.68f, 0.7f);
+            var color = new Color[size * size];
+            float Tau(float t) => t * Mathf.PI * 2f;
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float u = (float)x / size, v = (float)y / size;
+                float w = Mathf.Sin(Tau(u * 3f + Mathf.Sin(Tau(v * 2f)) * 0.15f))
+                        + Mathf.Sin(Tau(v * 4f + Mathf.Sin(Tau(u * 1f)) * 0.2f))
+                        + 0.5f * Mathf.Sin(Tau(u * 5f + v * 3f));
+                float k = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(1.2f, 2.4f, w));
+                var c = Color.Lerp(deep, crest, k);
+                c.a = 0.95f;
+                color[y * size + x] = c;
+            }
+            return TextureTools.Save(color, size, size, $"{Folder}/fountain_water.png", TextureTools.Kind.Color, 256, 256);
+        }
+
         /// <summary>Slate menu board in a walnut frame: a chalk title and rows of chalk "words" with prices on the right.</summary>
         public static Texture2D Chalkboard()
         {

@@ -68,35 +68,60 @@ namespace NycGame.EditorTools
         public static void Build(BuildingPlan p, MatMesh detail, MatMesh props, MatMesh far, Transform colliderParent, ShopSite? shop = null)
         {
             var rng = new System.Random(p.seed);
-            bool residential = p.style == BuildingStyle.Brownstone || p.style == BuildingStyle.Walkup || p.style == BuildingStyle.CastIronLoft;
             for (int m = 0; m < p.masses.Count; m++)
             {
                 var mass = p.masses[m];
                 bool topMass = m == p.masses.Count - 1;
                 for (int f = 0; f < 4; f++)
-                {
-                    var face = GetFace(mass.rect, f);
-                    float offset = Vector3.Dot(face.a - GetFace(p.lot, f).a, face.r);
-                    var neighbors = new List<NeighborSpan>();
-                    foreach (var n in p.neighbors[f]) neighbors.Add(new NeighborSpan { s0 = n.s0 - offset, s1 = n.s1 - offset, top = n.top });
-                    var input = new FaceInput
-                    {
-                        width = face.width, y0 = mass.y0, y1 = mass.y1,
-                        floorHeight = p.floorHeight, groundHeight = p.groundHeight,
-                        hasGround = m == 0 && p.groundHeight > 0f,
-                        street = p.street[f], residential = residential, style = p.style,
-                        neighbors = neighbors,
-                        reservedShop = m == 0 && shop.HasValue && shop.Value.face == f ? new Vector2(shop.Value.s0 - offset, shop.Value.s1 - offset) : (Vector2?)null,
-                        reservedSign = shop.HasValue ? ShopBuilder.SignFor(shop.Value.type) : 0,
-                        seed = p.seed * 31 + m * 4 + f,
-                    };
-                    FacadeBuilder.Build(p, mass, f, FacadeLayout.Build(input), detail, props);
-                }
+                    FacadeBuilder.Build(p, mass, f, FacadeLayout.Build(FaceInputFor(p, m, f, shop)), detail, props);
                 if (!(topMass && p.skipTopRoof)) RoofBuilder.Build(p, mass, topMass, detail, props, rng);
                 far.Mass(BuildingPlanner.FarMaterial(p), Mat.Roof, mass.rect, mass.y0, mass.y1, 1f, 4f);
                 if (m == 0 && shop.HasValue) AddShopColliders(colliderParent, p, mass, shop.Value);
                 else AddCollider(colliderParent, mass.rect, mass.y0, mass.y1);
             }
+        }
+
+        internal static FaceInput FaceInputFor(BuildingPlan p, int m, int f, ShopSite? shop)
+        {
+            var mass = p.masses[m];
+            var face = GetFace(mass.rect, f);
+            float offset = Vector3.Dot(face.a - GetFace(p.lot, f).a, face.r);
+            var neighbors = new List<NeighborSpan>();
+            foreach (var n in p.neighbors[f]) neighbors.Add(new NeighborSpan { s0 = n.s0 - offset, s1 = n.s1 - offset, top = n.top });
+            return new FaceInput
+            {
+                width = face.width, y0 = mass.y0, y1 = mass.y1,
+                floorHeight = p.floorHeight, groundHeight = p.groundHeight,
+                hasGround = m == 0 && p.groundHeight > 0f,
+                street = p.street[f],
+                residential = p.style == BuildingStyle.Brownstone || p.style == BuildingStyle.Walkup || p.style == BuildingStyle.CastIronLoft,
+                style = p.style,
+                neighbors = neighbors,
+                reservedShop = m == 0 && shop.HasValue && shop.Value.face == f ? new Vector2(shop.Value.s0 - offset, shop.Value.s1 - offset) : (Vector2?)null,
+                reservedSign = shop.HasValue ? ShopBuilder.SignFor(shop.Value.type) : 0,
+                seed = p.seed * 31 + m * 4 + f,
+            };
+        }
+
+        /// <summary>Every street entrance and enterable shop door on the ground mass, in world XZ.</summary>
+        public static List<Doorway> Doorways(BuildingPlan p, ShopSite? shop)
+        {
+            var result = new List<Doorway>();
+            if (p.masses.Count == 0) return result;
+            var mass = p.masses[0];
+            for (int f = 0; f < 4; f++)
+            {
+                if (!p.street[f]) continue;
+                var face = GetFace(mass.rect, f);
+                var layout = FacadeLayout.Build(FaceInputFor(p, 0, f, shop));
+                var outward = new Vector2(face.n.x, face.n.z);
+                Vector2 At(float s) { var w = face.P(s, 0f); return new Vector2(w.x, w.z); }
+                if (layout.entrance.HasValue)
+                    result.Add(new Doorway { center = At(layout.entrance.Value.center.x), outward = outward, width = layout.entrance.Value.width });
+                foreach (var bay in layout.shops)
+                    if (bay.enterable) result.Add(new Doorway { center = At(bay.rect.center.x), outward = outward, width = FacadeBuilder.DoorGap });
+            }
+            return result;
         }
 
         static void AddCollider(Transform parent, Rect rect, float y0, float y1, string name = "Mass", string layer = null)

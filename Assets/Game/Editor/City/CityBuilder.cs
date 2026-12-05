@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using NycGame.City;
 using UnityEditor;
 using UnityEngine;
@@ -43,6 +43,7 @@ namespace NycGame.EditorTools
             }
 
             var sites = PickShops(layout, grid, blocks);
+            var plaza = CarvePlaza(grid, blocks, sites, out var plazaStreet);
             var shopsRoot = new GameObject("Shops").transform;
             shopsRoot.SetParent(root, false);
             var interiors = new List<GameObject>();
@@ -57,7 +58,64 @@ namespace NycGame.EditorTools
             }
 
             BuildBoundary(grid, root);
+            DecorBuilder.Build(DecorPlanner.Plan(DecorInputFor(layout, grid, blocks, sites, plaza, plazaStreet)), root, layout.seed);
             return interiors;
+        }
+
+        /// <summary>Removes the plaza lot from its block (after the shops are picked, so they do not move) and
+        /// recomputes that block's neighbours so the buildings beside it get finished side walls.</summary>
+        static Rect? CarvePlaza(CityGrid grid, List<BlockPlan> blocks, Dictionary<int, ShopSite> sites, out Vector2 toStreet)
+        {
+            toStreet = Vector2.zero;
+            var candidates = new List<PlazaCandidate>();
+            foreach (var b in blocks)
+            foreach (var p in b.plans)
+            {
+                int streetFaces = 0;
+                foreach (bool s in p.street) if (s) streetFaces++;
+                candidates.Add(new PlazaCandidate { lot = p.lot, block = new Vector2Int(b.ix, b.iz), streetFaces = streetFaces, height = p.Top, shop = sites.ContainsKey(p.id) });
+            }
+            var pick = DecorPlanner.PickPlaza(candidates, grid.HeroBlock, HeroLayout.Center);
+            if (!pick.HasValue)
+            {
+                Debug.LogWarning("[NYC] No lot qualifies for the plaza");
+                return null;
+            }
+            foreach (var b in blocks)
+            {
+                var plan = b.plans.Find(p => p.lot == pick.Value.lot);
+                if (plan == null) continue;
+                for (int f = 0; f < 4; f++)
+                    if (plan.street[f]) { var n = BuildingBuilder.GetFace(plan.lot, f).n; toStreet = new Vector2(n.x, n.z); }
+                b.plans.Remove(plan);
+                BuildingPlanner.ComputeNeighbors(b.plans);
+                return plan.lot;
+            }
+            return null;
+        }
+
+        static DecorInput DecorInputFor(CityLayout layout, CityGrid grid, List<BlockPlan> blocks, Dictionary<int, ShopSite> sites, Rect? plaza, Vector2 plazaStreet)
+        {
+            var input = new DecorInput
+            {
+                grid = grid, sidewalkWidth = layout.sidewalkWidth, plaza = plaza, plazaStreet = plazaStreet,
+                spawn = new Vector2(HeroLayout.PlayerSpawn.x, HeroLayout.PlayerSpawn.z), holiday = DecorBuilder.HolidayDecor, seed = layout.seed,
+            };
+            foreach (var b in blocks)
+            {
+                foreach (var s in b.props)
+                {
+                    float radius = s.prop == Prop.Planter ? 0.8f : s.prop == Prop.TrashCan ? 0.35f : s.prop == Prop.Hydrant ? 0.25f : 0.2f;
+                    input.obstacles.Add((new Vector2(s.pos.x, s.pos.z), radius));
+                }
+                foreach (var p in b.plans)
+                    input.doorways.AddRange(BuildingBuilder.Doorways(p, sites.TryGetValue(p.id, out var site) ? site : (ShopSite?)null));
+            }
+            foreach (var s in StreetFurnitureBuilder.SteamStacks) input.obstacles.Add((s, 0.45f));
+            foreach (var f in StreetFurnitureBuilder.FlagSpots) input.obstacles.Add((f, 0.1f));
+            input.doorways.Add(new Doorway { center = new Vector2(HeroLayout.Center.x, HeroLayout.PodiumFront), outward = Vector2.down, width = 4f });
+            input.shops.AddRange(sites.Values);
+            return input;
         }
 
         static Dictionary<int, ShopSite> PickShops(CityLayout layout, CityGrid grid, List<BlockPlan> blocks)
@@ -129,7 +187,7 @@ namespace NycGame.EditorTools
                 plans.Add(BuildingPlanner.Plan(lot, HeroLayout.SidewalkTop, street, street[1] || street[3], maxHeight, rng));
             }
             BuildingPlanner.ComputeNeighbors(plans);
-            return new BlockPlan { ix = ix, iz = iz, rect = rect, hero = hero, plans = plans, props = StreetPropSpots(rect, rng, hero) };
+            return new BlockPlan { ix = ix, iz = iz, rect = rect, hero = hero, plans = plans, props = StreetPropSpots(rect, rng) };
         }
 
         static void BuildBlock(BlockPlan b, Transform blocksRoot, Transform propsRoot, Dictionary<int, ShopSite> shops)
@@ -211,7 +269,7 @@ namespace NycGame.EditorTools
 
         // ---------------- props ----------------
 
-        static List<(Prop prop, Vector3 pos, float yaw)> StreetPropSpots(Rect rect, System.Random rng, bool hero)
+        static List<(Prop prop, Vector3 pos, float yaw)> StreetPropSpots(Rect rect, System.Random rng)
         {
             const float y = HeroLayout.SidewalkTop;
             var spawn = HeroLayout.PlayerSpawn;
@@ -244,18 +302,6 @@ namespace NycGame.EditorTools
             // Trash cans hug the curb so the walking lines (1.9 m and 2.6 m in) stay clear.
             spots.Add((Prop.TrashCan, new Vector3(rect.xMax - 4f, y, rect.yMin + 0.8f), (float)rng.NextDouble() * 360f));
             spots.Add((Prop.TrashCan, new Vector3(rect.xMin + 0.8f, y, rect.yMax - 4f), (float)rng.NextDouble() * 360f));
-
-            if (hero)
-            {
-                // Planters framing the plaza in front of the tower.
-                var podium = HeroLayout.PodiumRect;
-                for (int i = 0; i < 4; i++)
-                {
-                    float x = podium.xMin + 3f + i * (podium.width - 6f) / 3f;
-                    if (Mathf.Abs(x - HeroLayout.Center.x) < 4f) continue;
-                    spots.Add((Prop.Planter, new Vector3(x, y, rect.yMin + 12f), 0f));
-                }
-            }
             return spots;
         }
 

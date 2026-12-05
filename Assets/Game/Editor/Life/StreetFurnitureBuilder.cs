@@ -30,7 +30,7 @@ namespace NycGame.EditorTools
         // Atlas columns: avenue R/Y/G, street R/Y/G, avenue hand/man, street hand/man.
         const int ColAvenueRed = 0, ColStreetRed = 3, ColAvenueHand = 6, ColStreetHand = 8;
 
-        static readonly Vector2[] SteamStacks = { new Vector2(395f, 244f), new Vector2(440f, 256f), new Vector2(345f, 300f), new Vector2(325f, 330f) };
+        public static readonly Vector2[] SteamStacks = { new Vector2(395f, 244f), new Vector2(440f, 256f), new Vector2(345f, 300f), new Vector2(325f, 330f) };
 
         public static StreetFurniture Build(RoadNetwork network, Transform root, int seed)
         {
@@ -411,7 +411,22 @@ namespace NycGame.EditorTools
             return ps;
         }
 
-        static Material SteamMaterial()
+        /// <summary>Flag pole bases built by <see cref="BuildFlags"/> (world XZ).</summary>
+        public static Vector2[] FlagSpots
+        {
+            get
+            {
+                var podium = HeroLayout.PodiumRect;
+                float front = podium.yMin - 3f;
+                return new[]
+                {
+                    new Vector2(podium.xMin + 6f, front), new Vector2(HeroLayout.Center.x + 12f, front), new Vector2(podium.xMax - 6f, front),
+                    new Vector2(323.4f, 205f), new Vector2(486.6f, 330f), new Vector2(486.6f, 220f),
+                };
+            }
+        }
+
+        internal static Material SteamMaterial()
         {
             string texPath = $"{Folder}/SoftPuff.png";
             const int size = 64;
