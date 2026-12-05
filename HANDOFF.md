@@ -98,8 +98,11 @@ Four design specs live in `docs/superpowers/specs/`, and the first three have im
      the pencil towers cut to 205 / 192 / 180 m with wider footprints so they stay below the penthouse
      floor (224 m), steel parapets and red beacons instead of glowing rims.
    - **Phase 2, shops** (`2026-12-05-luxury-city-phase-2.md`), branch `luxury-phase-2`: plan written;
-     `ShopBuilder` rewrite (shared Deco shell, one method per shop) and `ShopBuilderTests` written, not
-     yet compiled or checked in play mode.
+     `ShopBuilder` rewrite (shared Deco shell, one method per shop) and `ShopBuilderTests` done; 229
+     tests pass; world rebuilt and checked in play mode by day and night (commits `28ec2f7`, `25fa249`).
+     Shops have no reflection probe, so mirrors use `Mat.MirrorSilver` (glossy, not metallic) and walls
+     use `Mat.PaintCream` instead of the grimy plaster texture. The bar has a second `BoothLight`.
+     Next: clean web build, budget check, publish to `docs/Build`, merge to `main`.
    - **Phase 3, streets**: trees, sidewalk furniture, storefront dressing, an Art Deco plaza, holiday
      decor (`DecorPlanner` / `DecorBuilder`) (not started).
 
@@ -280,7 +283,7 @@ computer and is not needed. Opening the site in a normal browser is enough.
 ## 7. Resuming with an AI assistant
 
 Point it at this file and the specs and plans in `docs/superpowers/`. Resume Luxury City from the
-state in section 2, item 6: finish the Phase 2 plan (compile, tests, captures, publish), then write and carry out the plan for Phase 3
+state in section 2, item 6: finish Phase 2 (web build, publish, merge), then write and carry out the plan for Phase 3
 from the spec. After that, the realistic character needs its own spec and plan. Ask it to keep the
 anonymous identity, keep `docs/index.html` and `docs/TemplateData`, never commit the Editor side
 effects listed in section 5, and push to `main` when each phase ships.
