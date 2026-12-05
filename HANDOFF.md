@@ -3,9 +3,9 @@
 Everything needed to pick this project up on a fresh computer with only this GitHub repo.
 Last updated: 5 December 2026.
 
-> **Where things stand right now:** the Luxury City project is under way. Phase 0 (night-lighting fixes
-> and realistic pencil towers) is done and on `main`; the Phase 1 (penthouse) plan is written and its
-> code is next. See section 2, item 6, for exactly what is done and the next step.
+> **Where things stand right now:** the Luxury City project is under way. Phases 0 (night-lighting
+> fixes) and 1 (Art Deco penthouse) are done and on `main`. Phase 2 (shops) and the Empire State /
+> pencil tower fixes are being built on `luxury-phase-2`. See section 2, item 6.
 
 - Repo: https://github.com/clairity253/NY-Life (branch `main`)
 - Playable web build: GitHub Pages serves the `docs/` folder of `main`
@@ -86,15 +86,24 @@ Four design specs live in `docs/superpowers/specs/`, and the first three have im
      - Web player rebuilt and published in `docs/Build` (`totalSizeBytes` 110,988,767; browser check
        clean). Merged to `main`.
    - **Phase 1, penthouse** in zones (`2026-12-05-luxury-city-phase-1.md`), branch `luxury-phase-1`:
-     - Done and committed (178 tests pass): Task 1 Art Deco materials, Task 2 CC0 models (see the
-       "Done differently" note in the plan), Task 3 `DecoPieces`, Task 4 `FireBowl`, Task 5 `PenthousePlan`.
-     - Next: Task 6 (shell finishes and the `PenthouseBuilder` rewrite), then Task 7 (rebuild, captures,
-       web build, publish).
-   - **Phase 2, shops**: all eight shops made upscale (not started).
+     - Done (178 tests pass): Art Deco materials, CC0 models (see the "Done differently" note in the
+       plan; the poster-only `hanging_picture_frame_01` was later dropped for a second painting),
+       `DecoPieces`, `FireBowl`, `PenthousePlan`, the zoned `PenthouseBuilder`, natural marble veins,
+       stronger night lights (URP point lights fall off with distance squared, so 14 / 8 intensity at
+       4.6 m). World rebuilt; web build published in `docs/Build` (`totalSizeBytes` 115,384,629, browser
+       check clean).
+   - **Landmark fixes** (asked for after Phase 1; on the Phase 2 branch): Empire State lit like the real
+     one (floodlit piers from the 72nd floor up, dim crown wash `LimestoneFlood` plus brighter
+     `LimestoneWash` piers and mast, one slim observatory ring, red beacon; no glowing tier bands) and
+     the pencil towers cut to 205 / 192 / 180 m with wider footprints so they stay below the penthouse
+     floor (224 m), steel parapets and red beacons instead of glowing rims.
+   - **Phase 2, shops** (`2026-12-05-luxury-city-phase-2.md`), branch `luxury-phase-2`: plan written;
+     `ShopBuilder` rewrite (shared Deco shell, one method per shop) and `ShopBuilderTests` written, not
+     yet compiled or checked in play mode.
    - **Phase 3, streets**: trees, sidewalk furniture, storefront dressing, an Art Deco plaza, holiday
      decor (`DecorPlanner` / `DecorBuilder`) (not started).
 
-The web build in `docs/` matches the Phase 0 code.
+The web build in `docs/` matches the Phase 1 code.
 
 Deviations from the Better Buildings plan: tower windows are flat quads in front of the wall rather than
 recessed; no separate cast-iron material; no colour bands on the Empire State crown; shop bays can be as
@@ -271,7 +280,7 @@ computer and is not needed. Opening the site in a normal browser is enough.
 ## 7. Resuming with an AI assistant
 
 Point it at this file and the specs and plans in `docs/superpowers/`. Resume Luxury City from the
-"Next" line in section 2, item 6: carry out the Phase 1 plan, then write and carry out the plans for Phases 2 and 3
+state in section 2, item 6: finish the Phase 2 plan (compile, tests, captures, publish), then write and carry out the plan for Phase 3
 from the spec. After that, the realistic character needs its own spec and plan. Ask it to keep the
 anonymous identity, keep `docs/index.html` and `docs/TemplateData`, never commit the Editor side
 effects listed in section 5, and push to `main` when each phase ships.
