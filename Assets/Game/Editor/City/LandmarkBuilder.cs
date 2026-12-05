@@ -32,14 +32,13 @@ namespace NycGame.EditorTools
         {
             var hero = grid.HeroBlock;
             var heroCenter = grid.BlockRect(hero.x, hero.y).center;
-            var pencil = new Vector2(18f, 18f);
             var list = new List<LandmarkPlacement>
             {
                 InBlock(grid, Landmark.EmpireState, hero.x, -3, new Vector2(129f, 57f) * 0.8f, 381f, 443f),
                 InBlock(grid, Landmark.Chrysler, grid.BlocksX + 1, hero.y, new Vector2(60f, 60f), 280f, 319f),
-                InBlock(grid, Landmark.PencilA, hero.x, grid.BlocksZ + 2, pencil, 472f, 472f),
-                InBlock(grid, Landmark.PencilB, hero.x - 1, grid.BlocksZ + 1, pencil, 435f, 435f),
-                InBlock(grid, Landmark.PencilC, hero.x + 2, grid.BlocksZ + 1, pencil, 426f, 426f),
+                InBlock(grid, Landmark.PencilA, hero.x, grid.BlocksZ + 2, new Vector2(26f, 23f), 205f, 205f),
+                InBlock(grid, Landmark.PencilB, hero.x - 1, grid.BlocksZ + 1, new Vector2(25f, 19f), 192f, 192f),
+                InBlock(grid, Landmark.PencilC, hero.x + 2, grid.BlocksZ + 1, new Vector2(24f, 24f), 180f, 180f),
                 new LandmarkPlacement
                 {
                     kind = Landmark.OneWorldTrade,
@@ -98,42 +97,57 @@ namespace NycGame.EditorTools
             }
         }
 
-        /// <summary>Limestone setback tower with proud piers, lit crown tiers, mooring mast and antenna.</summary>
+        /// <summary>
+        /// Limestone setback tower with proud piers, mooring mast and antenna. At night it is lit like the real
+        /// one: office windows below, floodlit piers from the 72nd-floor setback up, softly washed crown tiers,
+        /// one slim ring at the 86th-floor observatory, the mast brightest, and a red beacon on the antenna.
+        /// </summary>
         static void EmpireState(MatMesh mm, Vector3 c, LandmarkPlacement p)
         {
             float w = p.footprint.x, d = p.footprint.y;
             mm.Mass(Mat.FarStone, Mat.Roof, Centered(c, w, d), HeroLayout.SidewalkTop, 25f, 1f, 4f);
 
-            (float fx, float fz, float top)[] shaft = { (0.82f, 0.92f, 85f), (0.56f, 0.79f, 260f), (0.41f, 0.66f, 320f) };
+            (float fx, float fz, float top, Mat piers)[] shaft = { (0.82f, 0.92f, 85f, Mat.Limestone), (0.56f, 0.79f, 260f, Mat.Limestone), (0.41f, 0.66f, 320f, Mat.LimestoneWash) };
             float y0 = 25f;
             foreach (var t in shaft)
             {
                 float tw = w * t.fx, td = d * t.fz;
                 mm.Mass(Mat.FarStone, Mat.Roof, Centered(c, tw, td), y0, t.top, 1f, 4f);
-                Piers(mm, c, tw, td, y0, t.top - 0.6f);
+                Piers(mm, t.piers, c, tw, td, y0, t.top - 0.6f);
                 y0 = t.top;
             }
-            LightBand(mm, c, w * 0.41f, d * 0.66f, 320f);
+            mm.Mass(Mat.LimestoneWash, Mat.Roof, Centered(c, w * 0.41f + 2f, d * 0.66f + 2f), 318.8f, 320.2f, 1f, 4f);
 
             (float fx, float fz, float top)[] crown = { (0.29f, 0.53f, 340f), (0.233f, 0.42f, 360f), (0.175f, 0.33f, p.roof) };
             foreach (var t in crown)
             {
                 float tw = w * t.fx, td = d * t.fz;
                 mm.Mass(Mat.LimestoneFlood, Mat.Roof, Centered(c, tw, td), y0, t.top, 2f, 4f);
-                LightBand(mm, c, tw, td, t.top);
+                Piers(mm, Mat.LimestoneWash, c, tw, td, y0, t.top - 0.6f);
                 y0 = t.top;
             }
 
             float mastTop = p.roof + 39f;
-            mm[Mat.LimestoneFlood].AddCylinder(new Vector3(c.x, p.roof, c.z), 6f, 24f, 16, 0, 2f);
-            mm[Mat.CrownLight].AddCylinder(new Vector3(c.x, p.roof + 24f, c.z), 4.8f, 7f, 16, 0, 2f);
-            mm[Mat.LimestoneFlood].AddCylinder(new Vector3(c.x, p.roof + 31f, c.z), 3.6f, 6f, 16, 0, 2f, mastTop - (p.roof + 37f));
-            mm[Mat.Steel].AddCylinder(new Vector3(c.x, mastTop - 2f, c.z), 0.9f, p.tip - 3f - (mastTop - 2f), 8, 0, 1f);
-            mm[Mat.SpireLight].AddCylinder(new Vector3(c.x, p.tip - 3f, c.z), 0.5f, 3f, 6, 0, 1f);
+            mm[Mat.LimestoneWash].AddCylinder(new Vector3(c.x, p.roof, c.z), 6f, 24f, 16, 0, 2f);
+            mm[Mat.LimestoneFlood].AddCylinder(new Vector3(c.x, p.roof + 24f, c.z), 4.8f, 7f, 16, 0, 2f);
+            mm[Mat.LimestoneWash].AddCylinder(new Vector3(c.x, p.roof + 31f, c.z), 3.6f, 6f, 16, 0, 2f, mastTop - (p.roof + 37f));
+            mm[Mat.Steel].AddCylinder(new Vector3(c.x, mastTop - 2f, c.z), 0.9f, p.tip - BeaconSize - (mastTop - 2f), 8, 0, 1f);
+            Beacon(mm, new Vector3(c.x, p.tip - BeaconSize * 0.5f, c.z), 0.37f);
+        }
+
+        const float BeaconSize = 0.8f;
+
+        /// <summary>Red aviation beacon (the shader blinks it; <paramref name="phase"/> offsets the blink).</summary>
+        static void Beacon(MatMesh mm, Vector3 centre, float phase)
+        {
+            var beacon = mm[Mat.AviationLight];
+            beacon.Color = new Color(1f, 1f, 1f, phase);
+            beacon.AddBox(centre, Vector3.one * BeaconSize, 0, 1f);
+            beacon.Color = Color.white;
         }
 
         /// <summary>Vertical stone strips every 4 m around a tier, standing proud of the walls.</summary>
-        static void Piers(MatMesh mm, Vector3 c, float w, float d, float y0, float y1)
+        static void Piers(MatMesh mm, Mat mat, Vector3 c, float w, float d, float y0, float y1)
         {
             const float spacing = 4f, width = 0.9f, depth = 1f, proud = 0.8f;
             float h = y1 - y0, ym = (y0 + y1) * 0.5f;
@@ -142,19 +156,15 @@ namespace NycGame.EditorTools
             {
                 float x = c.x - nx * spacing * 0.5f + i * spacing;
                 for (int s = -1; s <= 1; s += 2)
-                    mm.Box(Mat.Limestone, new Vector3(x, ym, c.z + s * (d * 0.5f + proud - depth * 0.5f)), new Vector3(width, h, depth), 2f);
+                    mm.Box(mat, new Vector3(x, ym, c.z + s * (d * 0.5f + proud - depth * 0.5f)), new Vector3(width, h, depth), 2f);
             }
             for (int i = 0; i <= nz; i++)
             {
                 float z = c.z - nz * spacing * 0.5f + i * spacing;
                 for (int s = -1; s <= 1; s += 2)
-                    mm.Box(Mat.Limestone, new Vector3(c.x + s * (w * 0.5f + proud - depth * 0.5f), ym, z), new Vector3(depth, h, width), 2f);
+                    mm.Box(mat, new Vector3(c.x + s * (w * 0.5f + proud - depth * 0.5f), ym, z), new Vector3(depth, h, width), 2f);
             }
         }
-
-        /// <summary>Glowing band wrapping the top of a tier, proud enough to cover the piers.</summary>
-        static void LightBand(MatMesh mm, Vector3 c, float w, float d, float top) =>
-            mm.Mass(Mat.CrownLight, Mat.Roof, Centered(c, w + 2f, d + 2f), top - 3.5f, top + 0.2f, 1f, 4f);
 
         /// <summary>Notched shaft, corner eagles, seven terraced stainless arches with lit triangles, needle.</summary>
         static void Chrysler(MatMesh mm, Vector3 c, LandmarkPlacement p)
@@ -249,7 +259,8 @@ namespace NycGame.EditorTools
         }
 
         /// <summary>
-        /// Supertall pencil tower as one unbroken shaft with thin dark mechanical bands. A steps out a third
+        /// Slender residential tower, kept below the penthouse floor so it never upstages the Meridian or the
+        /// Empire State, as one unbroken shaft with thin dark mechanical bands. A steps out a third
         /// of the way up under a short open crown (Central Park Tower), B feathers back on its south face
         /// over the top quarter (111 West 57th), C is a plain square grid with a flat top (432 Park Avenue).
         /// </summary>
@@ -271,8 +282,10 @@ namespace NycGame.EditorTools
                     foreach (float y in bands) Walls(mm, Mat.Steel, Grow(y < step ? lower : shaft, 0.05f), y, y + PencilBandHeight);
                     Lid(mm, Mat.Roof, shaft, roof);
                     foreach (var (x, z) in new[] { (shaft.xMin, shaft.yMin), (shaft.xMax - post, shaft.yMin), (shaft.xMin, shaft.yMax - post), (shaft.xMax - post, shaft.yMax - post) })
-                        mm.BoxMinMax(Mat.Steel, new Vector3(x, roof, z), new Vector3(x + post, p.tip, z + post), 1f);
-                    Walls(mm, Mat.CrownLight, Grow(shaft, 0.05f), p.tip - 1.5f, p.tip);
+                        mm.BoxMinMax(Mat.Steel, new Vector3(x, roof, z), new Vector3(x + post, p.tip - BeaconSize, z + post), 1f);
+                    Walls(mm, Mat.Steel, Grow(shaft, 0.05f), p.tip - BeaconSize - 1.2f, p.tip - BeaconSize);
+                    Beacon(mm, new Vector3(shaft.xMin + post * 0.5f, p.tip - BeaconSize * 0.5f, shaft.yMin + post * 0.5f), 0.12f);
+                    Beacon(mm, new Vector3(shaft.xMax - post * 0.5f, p.tip - BeaconSize * 0.5f, shaft.yMax - post * 0.5f), 0.62f);
                     break;
                 }
                 case Landmark.PencilB:
@@ -290,15 +303,22 @@ namespace NycGame.EditorTools
                         Walls(mm, wall, r, start + rise * i, hi);
                         Lid(mm, Mat.Roof, i < steps - 1 ? new Rect(r.xMin, r.yMin, w, StepRect(i + 1).yMin - r.yMin) : r, hi);
                     }
-                    Walls(mm, Mat.CrownLight, Grow(StepRect(steps - 1), 0.05f), p.tip - 2f, p.tip);
+                    var top = StepRect(steps - 1);
+                    Walls(mm, Mat.Steel, Grow(top, 0.05f), p.tip - 1.2f, p.tip);
+                    Beacon(mm, new Vector3(top.center.x, p.tip + BeaconSize * 0.5f, top.center.y), 0.4f);
                     break;
                 }
                 default:
-                    Walls(mm, wall, shaft, y0, p.tip);
+                {
+                    float roof = p.tip - BeaconSize;
+                    Walls(mm, wall, shaft, y0, roof);
                     foreach (float y in bands) Walls(mm, Mat.Steel, Grow(shaft, 0.05f), y, y + PencilBandHeight);
-                    Lid(mm, Mat.Roof, shaft, p.tip);
-                    Walls(mm, Mat.CrownLight, Grow(shaft, 0.05f), p.tip - 3f, p.tip);
+                    Lid(mm, Mat.Roof, shaft, roof);
+                    Walls(mm, Mat.Steel, Grow(shaft, 0.05f), roof - 1.2f, roof + 0.4f);
+                    foreach (var (x, z, phase) in new[] { (shaft.xMin, shaft.yMin, 0.2f), (shaft.xMax, shaft.yMax, 0.7f) })
+                        Beacon(mm, new Vector3(x, roof + BeaconSize * 0.5f, z), phase);
                     break;
+                }
             }
         }
 

@@ -87,11 +87,11 @@ namespace NycGame.EditorTools
             return (result, MaterialLibrary.Get(order));
         }
 
-        /// <summary>Builds the mesh, saves it as an asset and attaches it to a new child object.</summary>
+        /// <summary>Builds the mesh, saves it as an asset (unless the path is null) and attaches it to a new child object.</summary>
         public GameObject CreateObject(string name, Transform parent, string meshAssetPath, bool castShadows = true)
         {
             var (mesh, materials) = Build(name);
-            mesh = PropLibrary.SaveMesh(mesh, meshAssetPath);
+            if (meshAssetPath != null) mesh = PropLibrary.SaveMesh(mesh, meshAssetPath);
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);
             go.AddComponent<MeshFilter>().sharedMesh = mesh;

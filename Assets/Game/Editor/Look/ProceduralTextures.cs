@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace NycGame.EditorTools
@@ -248,6 +249,73 @@ namespace NycGame.EditorTools
                 color[y * w + x] = c;
             }
             return TextureTools.Save(color, w, h, $"{Folder}/walnut_panel.png", TextureTools.Kind.Color, 512, 512);
+        }
+
+        /// <summary>White glazed subway tiles (15 x 7.5 cm, running bond) with grey grout; the texture spans 30 cm.</summary>
+        public static Texture2D SubwayTile()
+        {
+            const int size = 256;
+            var tile = new Color(0.93f, 0.93f, 0.9f);
+            var grout = new Color(0.62f, 0.61f, 0.58f);
+            var color = new Color[size * size];
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float u = (x + 0.5f) / size, v = (y + 0.5f) / size;
+                int row = Mathf.FloorToInt(v * 4f);
+                float tu = Mathf.Repeat(u * 2f + (row % 2) * 0.5f, 1f), tv = v * 4f - row;
+                float edge = Mathf.Min(Mathf.Min(tu, 1f - tu) * 2f, Mathf.Min(tv, 1f - tv));
+                Color c;
+                if (edge < 0.03f) { c = grout; c.a = 0.1f; }
+                else
+                {
+                    c = tile * (0.97f + 0.03f * Mathf.PerlinNoise(x * 0.05f + row, y * 0.05f)) * Mathf.Lerp(0.9f, 1f, Mathf.InverseLerp(0.03f, 0.1f, edge));
+                    c.a = 0.85f;
+                }
+                color[y * size + x] = c;
+            }
+            return TextureTools.Save(color, size, size, $"{Folder}/subway_tile.png", TextureTools.Kind.Color, 256, 256);
+        }
+
+        /// <summary>Slate menu board in a walnut frame: a chalk title and rows of chalk "words" with prices on the right.</summary>
+        public static Texture2D Chalkboard()
+        {
+            const int w = 512, h = 256, frame = 10;
+            var slate = new Color(0.07f, 0.08f, 0.075f);
+            var chalk = new Color(0.86f, 0.85f, 0.8f);
+            var wood = new Color(0.27f, 0.16f, 0.1f);
+            var strokes = new List<RectInt>();
+            var rng = new System.Random(7);
+            strokes.Add(new RectInt(w / 2 - 90, h - 52, 180, 14));
+            for (int line = 0; line < 6; line++)
+            {
+                int y = h - 84 - line * 26;
+                for (int x = 34; x < w - 150;)
+                {
+                    int word = 18 + rng.Next(40);
+                    strokes.Add(new RectInt(x, y, word, 5));
+                    x += word + 10;
+                    if (rng.NextDouble() < 0.3) break;
+                }
+                strokes.Add(new RectInt(w - 84, y, 44, 5));
+            }
+            var color = new Color[w * h];
+            for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                Color c;
+                if (x < frame || y < frame || x >= w - frame || y >= h - frame) { c = wood * (0.85f + 0.3f * Mathf.PerlinNoise(x * 0.3f, y * 0.02f)); c.a = 0.4f; }
+                else
+                {
+                    float dust = Mathf.PerlinNoise(x * 0.02f, y * 0.03f) * 0.06f;
+                    c = slate + new Color(dust, dust, dust);
+                    foreach (var s in strokes)
+                        if (s.Contains(new Vector2Int(x, y)) && Mathf.PerlinNoise(x * 0.4f, y * 0.9f) > 0.25f) { c = chalk * (0.75f + 0.25f * Mathf.PerlinNoise(x * 0.2f, y)); break; }
+                    c.a = 0.12f;
+                }
+                color[y * w + x] = c;
+            }
+            return TextureTools.Save(color, w, h, $"{Folder}/chalkboard.png", TextureTools.Kind.Color, 512, 512);
         }
 
         /// <summary>Gold Art Deco sunburst fan on black, centred on the bottom edge, with a gold border.</summary>

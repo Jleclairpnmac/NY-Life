@@ -21,7 +21,18 @@ namespace NycGame.Tests
             Assert.AreEqual(319f, p.Find(x => x.kind == Landmark.Chrysler).tip, 1f);
             var wtc = p.Find(x => x.kind == Landmark.OneWorldTrade);
             Assert.AreEqual(417f, wtc.roof, 1f); Assert.AreEqual(541f, wtc.tip, 1f);
-            foreach (var x in p) if (x.kind >= Landmark.PencilA && x.kind <= Landmark.PencilC) Assert.That(x.tip, Is.InRange(426f, 472f));
+            foreach (var x in p) if (x.kind >= Landmark.PencilA && x.kind <= Landmark.PencilC) Assert.That(x.tip, Is.InRange(170f, 215f));
+        }
+
+        [Test]
+        public void PencilTowers_StayBelowThePenthouse_AndAreNotNeedleThin()
+        {
+            foreach (var x in LandmarkBuilder.Placements(Grid()))
+            {
+                if (x.kind < Landmark.PencilA || x.kind > Landmark.PencilC) continue;
+                Assert.Less(x.tip + 1f, HeroLayout.PenthouseFloor, x.kind.ToString());
+                Assert.LessOrEqual(x.tip / Mathf.Min(x.footprint.x, x.footprint.y), 11f, $"{x.kind} is too slender");
+            }
         }
 
         [Test]
@@ -72,6 +83,17 @@ namespace NycGame.Tests
             var mm = new MatMesh();
             LandmarkBuilder.Build(esb, mm);
             Assert.Greater(mm[Mat.LimestoneFlood].VertexCount, 0);
+            Assert.Greater(mm[Mat.LimestoneWash].VertexCount, 0);
+            Assert.AreEqual(0, mm[Mat.CrownLight].VertexCount, "no glowing bands around the crown tiers");
+            Assert.Greater(mm[Mat.AviationLight].VertexCount, 0, "red beacon on the antenna");
+        }
+
+        [Test]
+        public void FloodlitStone_IsSofterThanTheLitBands()
+        {
+            float Glow(Mat m) => MaterialLibrary.Get(m).GetColor("_EmissionColor").maxColorComponent;
+            Assert.Less(Glow(Mat.LimestoneFlood), Glow(Mat.LimestoneWash));
+            Assert.Less(Glow(Mat.LimestoneWash), Glow(Mat.CrownLight) * 0.5f);
         }
 
         [Test]
@@ -103,11 +125,11 @@ namespace NycGame.Tests
         [Test]
         public void PencilBands_AreSparse_Regular_AndBelowTheTop()
         {
-            foreach (float top in new[] { 426f, 435f, 472f })
+            foreach (float top in new[] { 180f, 192f, 205f })
                 for (int seed = 0; seed < 20; seed++)
                 {
                     var bands = LandmarkBuilder.PencilBands(top, seed);
-                    Assert.That(bands.Count, Is.InRange(3, 5));
+                    Assert.That(bands.Count, Is.InRange(2, 5));
                     for (int i = 0; i < bands.Count; i++)
                     {
                         Assert.Less(bands[i] + 1.5f, top * 0.85f);

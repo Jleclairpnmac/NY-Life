@@ -33,6 +33,10 @@ namespace NycGame.EditorTools
         // Art Deco kit
         MarbleBlack, MarbleWhite, MarbleChecker, Brass, Lacquer, VelvetEmerald, VelvetWine, SmokedMirror,
         WalnutPanel, WalnutParquet, DecoFan, DecoRug, GlassShelfLight, CrystalGlow, LanternGlow, LampShade, Boxwood, BottleGlass,
+        // Floodlit Empire State piers and mast (brighter than LimestoneFlood)
+        LimestoneWash,
+        // Shop finishes
+        SubwayTile, PaintSage, PaintBlush, Chalkboard, PaintCream, MirrorSilver,
     }
 
     /// <summary>
@@ -204,7 +208,11 @@ namespace NycGame.EditorTools
                 case Mat.FarCopper: m = Solid(new Color(0.32f, 0.45f, 0.4f), 0.3f); break;
                 case Mat.LimestoneFlood:
                     m = Solid(new Color(0.86f, 0.8f, 0.7f), 0.25f);
-                    m.SetColor("_EmissionColor", new Color(1f, 0.86f, 0.66f) * 1.5f);
+                    m.SetColor("_EmissionColor", new Color(1f, 0.86f, 0.66f) * 0.3f);
+                    break;
+                case Mat.LimestoneWash:
+                    m = Solid(new Color(0.86f, 0.8f, 0.7f), 0.25f);
+                    m.SetColor("_EmissionColor", new Color(1f, 0.84f, 0.6f) * 0.6f);
                     break;
 
                 case Mat.InteriorWindow:
@@ -267,6 +275,13 @@ namespace NycGame.EditorTools
                     m.SetColor("_EmissionColor", new Color(1f, 0.82f, 0.6f) * 0.8f);
                     m.SetFloat("_Cull", 0f);
                     break;
+                case Mat.SubwayTile: m = Tiled(ProceduralTextures.SubwayTile(), 0.3f, 0.3f); break;
+                case Mat.PaintSage: m = Solid(new Color(0.4f, 0.48f, 0.38f), 0.2f); break;
+                case Mat.PaintBlush: m = Solid(new Color(0.9f, 0.72f, 0.7f), 0.2f); break;
+                case Mat.Chalkboard: m = AlbedoSmooth(ProceduralTextures.Chalkboard(), Color.white, 0f); break;
+                case Mat.PaintCream: m = Solid(new Color(0.86f, 0.81f, 0.7f), 0.2f); break;
+                // Shop interiors have no reflection probe, so a real (metallic) mirror would render black.
+                case Mat.MirrorSilver: m = Solid(new Color(0.66f, 0.68f, 0.7f), 0.92f); break;
                 default: m = Solid(Color.magenta, 0.5f); break;
             }
 

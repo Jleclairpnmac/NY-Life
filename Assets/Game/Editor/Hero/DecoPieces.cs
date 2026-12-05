@@ -196,12 +196,13 @@ namespace NycGame.EditorTools
             }
         }
 
-        static void Sphere(MatMesh mm, Mat mat, Vector3 centre, float radius, int rings, int segments)
+        /// <summary>Faceted sphere; <paramref name="cover"/> below 1 keeps only the top part (0.5 is a dome).</summary>
+        public static void Sphere(MatMesh mm, Mat mat, Vector3 centre, float radius, int rings, int segments, float cover = 1f)
         {
             Vector3 V(float t, float p) => centre + new Vector3(Mathf.Sin(t) * Mathf.Cos(p), Mathf.Cos(t), Mathf.Sin(t) * Mathf.Sin(p)) * radius;
             for (int r = 0; r < rings; r++)
             {
-                float t0 = Mathf.PI * r / rings, t1 = Mathf.PI * (r + 1) / rings;
+                float t0 = Mathf.PI * cover * r / rings, t1 = Mathf.PI * cover * (r + 1) / rings;
                 for (int s = 0; s < segments; s++)
                 {
                     float p0 = 2f * Mathf.PI * s / segments, p1 = 2f * Mathf.PI * (s + 1) / segments;
