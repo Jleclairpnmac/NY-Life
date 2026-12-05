@@ -83,12 +83,12 @@ When the show ends (`Fireworks.Playing` false), `Evening` enters `Morning` and r
 sun, sky, fog, bloom, exposure and moon already follow `Day`, so they rewind on their own. The sun
 comes back up in the west, where it set.
 
-Lights switched on by the ignition must also go out. `DayCycle` gets a `nightLevel` (0..1) that is
-1 after ignition. In `Morning`, `Evening` sets `DayCycle.Dawn(true)`, and `nightLevel` then follows
-`Day` (1 at 0.62 and above, 0 at 0.4 and below, smooth between). Every after-ignition value (window
-share and boost, lamps, car lights, crown floodlights) blends between its before-ignition value and
-its after-ignition value by `nightLevel`. When `Day` reaches 0, `DayCycle` clears `Ignited`, and
-every global is back at zero: the golden-hour look.
+Lights switched on by the ignition must also go out. `DayCycle` gets `Douse(seconds)`: the
+ignition ripple played backwards, so lights go out from the horizon in to the Meridian, with the
+same stutter at the edge. `Evening` starts it (14 s) when `Day` falls below `IgniteDay` (0.62);
+outside the shrinking ring every light follows `Day` as before ignition. Car lights and the city's
+warm bounce light fade with the douse. When it finishes, `DayCycle` clears `Ignited`, and by the
+time `Day` reaches 0 every global is back at zero: the golden-hour look.
 
 ## 7. Testing
 
@@ -98,9 +98,9 @@ EditMode tests (pure functions, as today):
   45 s schedule is identical to today's.
 - Ring layout: every burst lies between `ringInner` and `ringOuter` from the axis, heights stay in
   range, and the angles cover all four quadrants.
-- `DayCycle`: with `nightLevel` 0 and `Day` 0 after an ignition, every value equals the built
-  golden-hour scene (same check as `GoldenHourMatchesTheBuiltScene`).
-- The facade cluster hash gives the same lit share as the cell hash (within 2%).
+- `DayCycle`: the douse radius runs from the full ripple back to the tower, and about a third of
+  windows are lit at night.
+- The summary message text for on-time and late runs.
 
 Play-mode check in the editor: finale on the terrace, fireworks on all sides, ride down and see them
 from the street, summary message, sunrise to golden hour. Then a web build checked in a browser
