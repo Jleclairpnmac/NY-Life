@@ -73,5 +73,48 @@ namespace NycGame.Tests
             LandmarkBuilder.Build(esb, mm);
             Assert.Greater(mm[Mat.LimestoneFlood].VertexCount, 0);
         }
+
+        [Test]
+        public void PencilTowers_AreOneShaft_WithoutRoofsPartWayUp()
+        {
+            foreach (var x in LandmarkBuilder.Placements(Grid()))
+            {
+                if (x.kind < Landmark.PencilA || x.kind > Landmark.PencilC) continue;
+                var mm = new MatMesh();
+                LandmarkBuilder.Build(x, mm);
+                var (mesh, _) = mm.Build(x.kind.ToString());
+                float allowed = x.tip * (x.kind == Landmark.PencilB ? 0.7f : 0.85f);
+                var v = mesh.vertices;
+                var n = mesh.normals;
+                for (int s = 0; s < mesh.subMeshCount; s++)
+                {
+                    var t = mesh.GetTriangles(s);
+                    for (int i = 0; i < t.Length; i += 3)
+                    {
+                        if (n[t[i]].y < 0.5f) continue;
+                        float y = (v[t[i]].y + v[t[i + 1]].y + v[t[i + 2]].y) / 3f;
+                        Assert.GreaterOrEqual(y, allowed, $"{x.kind} has an upward face at {y:F0} m");
+                    }
+                }
+                Object.DestroyImmediate(mesh);
+            }
+        }
+
+        [Test]
+        public void PencilBands_AreSparse_Regular_AndBelowTheTop()
+        {
+            foreach (float top in new[] { 426f, 435f, 472f })
+                for (int seed = 0; seed < 20; seed++)
+                {
+                    var bands = LandmarkBuilder.PencilBands(top, seed);
+                    Assert.That(bands.Count, Is.InRange(3, 5));
+                    for (int i = 0; i < bands.Count; i++)
+                    {
+                        Assert.Less(bands[i] + 1.5f, top * 0.85f);
+                        Assert.That(bands[i] - (i == 0 ? 0f : bands[i - 1]), Is.InRange(54f, 72f));
+                    }
+                    CollectionAssert.AreEqual(bands, LandmarkBuilder.PencilBands(top, seed));
+                }
+        }
     }
 }

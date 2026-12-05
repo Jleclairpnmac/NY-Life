@@ -236,25 +236,94 @@ namespace NycGame.EditorTools
             }
         }
 
-        /// <summary>Slim square shaft with recessed mechanical gaps every 60 m and a lit flat crown.</summary>
+        const float PencilStorey = 4.5f, PencilBandHeight = 1.5f;
+
+        /// <summary>Heights of a pencil tower's mechanical floors: every 12 to 16 storeys, at most five, all below 85% of <paramref name="top"/>.</summary>
+        public static List<float> PencilBands(float top, int seed)
+        {
+            var rng = new System.Random(seed);
+            var bands = new List<float>();
+            for (float y = PencilStorey * rng.Next(12, 17); y + PencilBandHeight < top * 0.85f && bands.Count < 5; y += PencilStorey * rng.Next(12, 17))
+                bands.Add(y);
+            return bands;
+        }
+
+        /// <summary>
+        /// Supertall pencil tower as one unbroken shaft with thin dark mechanical bands. A steps out a third
+        /// of the way up under a short open crown (Central Park Tower), B feathers back on its south face
+        /// over the top quarter (111 West 57th), C is a plain square grid with a flat top (432 Park Avenue).
+        /// </summary>
         static void Pencil(MatMesh mm, Vector3 c, LandmarkPlacement p, Mat wall)
         {
-            const float segment = 56f, gap = 4f, crownHeight = 3f;
-            var rect = Centered(c, p.footprint.x, p.footprint.y);
-            var recessed = Centered(c, p.footprint.x - 2.4f, p.footprint.y - 2.4f);
-            float crown = p.tip - crownHeight;
-            float y = HeroLayout.SidewalkTop;
-            while (y < crown)
+            float w = p.footprint.x, d = p.footprint.y, y0 = HeroLayout.SidewalkTop;
+            var shaft = Centered(c, w, d);
+            var bands = PencilBands(p.tip, (int)p.kind);
+            switch (p.kind)
             {
-                float end = Mathf.Min(y + segment, crown);
-                if (crown - end < 20f) end = crown;
-                mm.Mass(wall, Mat.Roof, rect, y, end, 1f, 4f);
-                if (end >= crown) break;
-                mm.Mass(Mat.Steel, Mat.Roof, recessed, end, end + gap, 1f, 4f);
-                y = end + gap;
+                case Landmark.PencilA:
+                {
+                    const float cantilever = 2.5f, crownHeight = 10f, post = 1.2f;
+                    float step = Mathf.Round(p.tip * 0.3f), roof = p.tip - crownHeight;
+                    var lower = new Rect(shaft.xMin, shaft.yMin, w - cantilever, d);
+                    Walls(mm, wall, lower, y0, step);
+                    Walls(mm, wall, shaft, step, roof);
+                    Underside(mm, wall, new Rect(lower.xMax, shaft.yMin, cantilever, d), step);
+                    foreach (float y in bands) Walls(mm, Mat.Steel, Grow(y < step ? lower : shaft, 0.05f), y, y + PencilBandHeight);
+                    Lid(mm, Mat.Roof, shaft, roof);
+                    foreach (var (x, z) in new[] { (shaft.xMin, shaft.yMin), (shaft.xMax - post, shaft.yMin), (shaft.xMin, shaft.yMax - post), (shaft.xMax - post, shaft.yMax - post) })
+                        mm.BoxMinMax(Mat.Steel, new Vector3(x, roof, z), new Vector3(x + post, p.tip, z + post), 1f);
+                    Walls(mm, Mat.CrownLight, Grow(shaft, 0.05f), p.tip - 1.5f, p.tip);
+                    break;
+                }
+                case Landmark.PencilB:
+                {
+                    const int steps = 8;
+                    float start = Mathf.Round(p.tip * 0.75f), rise = (p.tip - start) / steps;
+                    Rect StepRect(int i) => new Rect(shaft.xMin, shaft.yMin + d * 0.8f * i / steps, w, d - d * 0.8f * i / steps);
+                    Walls(mm, wall, shaft, y0, start);
+                    foreach (float y in bands)
+                        if (y + PencilBandHeight < start) Walls(mm, Mat.Steel, Grow(shaft, 0.05f), y, y + PencilBandHeight);
+                    for (int i = 0; i < steps; i++)
+                    {
+                        var r = StepRect(i);
+                        float hi = start + rise * (i + 1);
+                        Walls(mm, wall, r, start + rise * i, hi);
+                        Lid(mm, Mat.Roof, i < steps - 1 ? new Rect(r.xMin, r.yMin, w, StepRect(i + 1).yMin - r.yMin) : r, hi);
+                    }
+                    Walls(mm, Mat.CrownLight, Grow(StepRect(steps - 1), 0.05f), p.tip - 2f, p.tip);
+                    break;
+                }
+                default:
+                    Walls(mm, wall, shaft, y0, p.tip);
+                    foreach (float y in bands) Walls(mm, Mat.Steel, Grow(shaft, 0.05f), y, y + PencilBandHeight);
+                    Lid(mm, Mat.Roof, shaft, p.tip);
+                    Walls(mm, Mat.CrownLight, Grow(shaft, 0.05f), p.tip - 3f, p.tip);
+                    break;
             }
-            mm.Mass(Mat.CrownLight, Mat.Roof, Centered(c, p.footprint.x + 1f, p.footprint.y + 1f), crown, p.tip, 1f, 4f);
         }
+
+        static Rect Grow(Rect r, float by) => new Rect(r.xMin - by, r.yMin - by, r.width + 2f * by, r.height + 2f * by);
+
+        /// <summary>The four walls of a box, UVs in world metres so stacked pieces continue one window grid.</summary>
+        static void Walls(MatMesh mm, Mat mat, Rect r, float y0, float y1)
+        {
+            var p00 = new Vector3(r.xMin, 0f, r.yMin);
+            var p10 = new Vector3(r.xMax, 0f, r.yMin);
+            var p11 = new Vector3(r.xMax, 0f, r.yMax);
+            var p01 = new Vector3(r.xMin, 0f, r.yMax);
+            var lo = Vector3.up * y0;
+            var hi = Vector3.up * y1;
+            mm.Quad(mat, p10 + lo, p00 + lo, p00 + hi, p10 + hi, new Vector2(-r.xMax, y0), new Vector2(-r.xMin, y1)); // -Z
+            mm.Quad(mat, p11 + lo, p10 + lo, p10 + hi, p11 + hi, new Vector2(-r.yMax, y0), new Vector2(-r.yMin, y1)); // +X
+            mm.Quad(mat, p01 + lo, p11 + lo, p11 + hi, p01 + hi, new Vector2(r.xMin, y0), new Vector2(r.xMax, y1));   // +Z
+            mm.Quad(mat, p00 + lo, p01 + lo, p01 + hi, p00 + hi, new Vector2(r.yMin, y0), new Vector2(r.yMax, y1));   // -X
+        }
+
+        static void Lid(MatMesh mm, Mat mat, Rect r, float y) =>
+            mm.Quad(mat, new Vector3(r.xMin, y, r.yMin), new Vector3(r.xMin, y, r.yMax), new Vector3(r.xMax, y, r.yMax), new Vector3(r.xMax, y, r.yMin), 4f);
+
+        static void Underside(MatMesh mm, Mat mat, Rect r, float y) =>
+            mm.Quad(mat, new Vector3(r.xMin, y, r.yMin), new Vector3(r.xMax, y, r.yMin), new Vector3(r.xMax, y, r.yMax), new Vector3(r.xMin, y, r.yMax), 4f);
 
         /// <summary>
         /// Podium, then a glass shaft whose eight triangular facets turn the square base into a 45° rotated
