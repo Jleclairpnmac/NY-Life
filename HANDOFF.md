@@ -3,9 +3,9 @@
 Everything needed to pick this project up on a fresh computer with only this GitHub repo.
 Last updated: 5 December 2026.
 
-> **Where things stand right now:** the Luxury City project is under way, Phase 0 (night-lighting fixes
-> and realistic pencil towers) on branch `luxury-phase-0`. See section 2, item 6, for exactly what is
-> done and the next step.
+> **Where things stand right now:** the Luxury City project is under way. Phase 0 (night-lighting fixes
+> and realistic pencil towers) is done and on `main`; the Phase 1 (penthouse) plan is written and its
+> code is next. See section 2, item 6, for exactly what is done and the next step.
 
 - Repo: https://github.com/clairity253/NY-Life (branch `main`)
 - Playable web build: GitHub Pages serves the `docs/` folder of `main`
@@ -83,14 +83,15 @@ Four design specs live in `docs/superpowers/specs/`, and the first three have im
        facades and floodlights stay dark by day and only light with the ripple; the three pencil
        towers are one shaft each (A: cantilever and open crown, B: feathered south setbacks,
        C: plain flat top) instead of ten stacked boxes; world rebuilt and committed.
-     - Next: clean WebGL build (check size budget and `CoreBlit`), browser check, copy into
-       `docs/Build`, commit, then fast-forward `main` to `luxury-phase-0` and push.
-   - **Phase 1, penthouse** in zones (not started: write its plan first).
+     - Web player rebuilt and published in `docs/Build` (`totalSizeBytes` 110,988,767; browser check
+       clean). Merged to `main`.
+   - **Phase 1, penthouse** in zones (`2026-12-05-luxury-city-phase-1.md`): plan written, code not
+     started. Next: create branch `luxury-phase-1` from `main` and carry out the plan's Task 1 onward.
    - **Phase 2, shops**: all eight shops made upscale (not started).
    - **Phase 3, streets**: trees, sidewalk furniture, storefront dressing, an Art Deco plaza, holiday
      decor (`DecorPlanner` / `DecorBuilder`) (not started).
 
-The web build in `docs/` matches the all-night fireworks code. The Phase 0 build will replace it.
+The web build in `docs/` matches the Phase 0 code.
 
 Deviations from the Better Buildings plan: tower windows are flat quads in front of the wall rather than
 recessed; no separate cast-iron material; no colour bands on the Empire State crown; shop bays can be as
@@ -267,7 +268,7 @@ computer and is not needed. Opening the site in a normal browser is enough.
 ## 7. Resuming with an AI assistant
 
 Point it at this file and the specs and plans in `docs/superpowers/`. Resume Luxury City from the
-"Next" line in section 2, item 6: finish Phase 0, then write and carry out the plans for Phases 1 to 3
+"Next" line in section 2, item 6: carry out the Phase 1 plan, then write and carry out the plans for Phases 2 and 3
 from the spec. After that, the realistic character needs its own spec and plan. Ask it to keep the
 anonymous identity, keep `docs/index.html` and `docs/TemplateData`, never commit the Editor side
 effects listed in section 5, and push to `main` when each phase ships.
