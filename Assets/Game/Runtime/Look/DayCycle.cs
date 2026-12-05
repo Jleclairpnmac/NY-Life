@@ -131,6 +131,9 @@ namespace NycGame.Look
         /// <summary>The level car lights should show now (0 = off), for <see cref="CarLights"/>.</summary>
         public float CarLevel { get; private set; }
 
+        /// <summary>The street-lamp level now (0 by day, 1 at night), held at 1 behind the ignition ripple.</summary>
+        public float LampLevel { get; private set; }
+
         /// <summary>City lights ripple outward from <paramref name="origin"/> to the horizon in <paramref name="seconds"/>. Only the first call counts.</summary>
         public void Ignite(Vector3 origin, float seconds)
         {
@@ -439,6 +442,7 @@ namespace NycGame.Look
             Shader.SetGlobalVector(LitId, new Vector4(s.windowDim, s.windowBoost, s.windowShareBefore, s.windowShareAfter));
             Shader.SetGlobalVector(GlowId, new Vector4(s.lampLevel, s.carLevel, s.lampLevel, 0f));
             CarLevel = Ignited ? Mathf.Max(s.carLevel, 1f - douse) : s.carLevel;
+            LampLevel = Ignited ? Mathf.Max(s.lampLevel, 1f - douse) : s.lampLevel;
 
             if (nightGlow != null) nightGlow.enabled = Ignited || s.lampLevel > 0f;
             bands?.Apply(s, radius, edge, Time.timeSinceLevelLoad);

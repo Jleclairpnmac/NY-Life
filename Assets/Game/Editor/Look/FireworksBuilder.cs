@@ -19,9 +19,8 @@ namespace NycGame.EditorTools
 
         public static Fireworks Build(Transform parent)
         {
-            var glow = SaveTexture("FireworkGlow", 64, 64, GlowAlpha);
             var streak = SaveTexture("FireworkStreak", 16, 32, StreakAlpha);
-            var star = AdditiveMaterial("FireworkStar", glow);
+            var star = GlowMaterial();
             var trail = AdditiveMaterial("FireworkTrail", streak);
 
             var go = new GameObject("Fireworks");
@@ -41,6 +40,9 @@ namespace NycGame.EditorTools
         }
 
         /// <summary>Soft round glow with a hotter core, white with the shape in alpha.</summary>
+        /// <summary>The soft additive glow material, shared by the fireworks' stars and the terrace fire bowl.</summary>
+        public static Material GlowMaterial() => AdditiveMaterial("FireworkStar", SaveTexture("FireworkGlow", 64, 64, GlowAlpha));
+
         static float GlowAlpha(float u, float v)
         {
             float dx = u * 2f - 1f, dy = v * 2f - 1f, r2 = dx * dx + dy * dy;
