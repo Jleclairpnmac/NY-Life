@@ -99,6 +99,7 @@ namespace NycGame.Look
         bool started, igniteFinished;
         float igniteStart, igniteSeconds;
         Vector3 igniteOrigin;
+        float douseStart = -1f, douseSeconds;
 
         DayBase dayBase;
         float sunAzimuth, reflectionBase;
@@ -124,6 +125,9 @@ namespace NycGame.Look
         /// <summary>How far the ignition ripple has run, 0..1 (0 before <see cref="Ignite"/>).</summary>
         public float IgniteProgress => !Ignited ? 0f : igniteSeconds <= 0f ? 1f : Mathf.Clamp01((Time.time - igniteStart) / igniteSeconds);
 
+        /// <summary>True while <see cref="Douse"/> is switching the city off.</summary>
+        public bool Dousing => douseStart >= 0f;
+
         /// <summary>The level car lights should show now (0 = off), for <see cref="CarLights"/>.</summary>
         public float CarLevel { get; private set; }
 
@@ -132,11 +136,23 @@ namespace NycGame.Look
         {
             if (Ignited) return;
             Ignited = true;
+            douseStart = -1f;
             igniteOrigin = origin;
             igniteStart = Time.time;
             igniteSeconds = Mathf.Max(0f, seconds);
             if (bands != null && (new Vector2(origin.x - defaultOrigin.x, origin.z - defaultOrigin.z)).sqrMagnitude > 50f * 50f)
                 bands.Rebind(origin);
+        }
+
+        /// <summary>
+        /// Runs the ignition ripple backwards over <paramref name="seconds"/>: lights go out from the horizon in to the
+        /// origin, then the city is unlit again (<see cref="Ignited"/> false) and follows <see cref="Day"/> alone.
+        /// </summary>
+        public void Douse(float seconds)
+        {
+            if (!Ignited || Dousing) return;
+            douseStart = Time.time;
+            douseSeconds = Mathf.Max(0.01f, seconds);
         }
 
         // ---------------- the curve (pure, tested) ----------------
@@ -151,6 +167,9 @@ namespace NycGame.Look
 
         /// <summary>Ripple radius in metres at <paramref name="progress"/>: slow at first, then racing to the horizon.</summary>
         public static float IgniteRadius(float progress, float maxRadius) => Mathf.Lerp(4f, maxRadius, Mathf.Pow(Mathf.Clamp01(progress), 1.5f));
+
+        /// <summary>Ripple radius while dousing: the ignition curve played backwards.</summary>
+        public static float DouseRadius(float progress, float maxRadius) => IgniteRadius(1f - Mathf.Clamp01(progress), maxRadius);
 
         /// <summary>Width of the flickering leading edge, metres.</summary>
         public static float IgniteEdge(float progress) => Mathf.Lerp(25f, 220f, Mathf.Clamp01(progress));
@@ -333,8 +352,8 @@ namespace NycGame.Look
         void LateUpdate()
         {
             if (!started) return;
-            bool igniting = Ignited && !igniteFinished;
-            if (igniting || !Mathf.Approximately(day, appliedDay)) Apply();
+            bool animating = Ignited && (!igniteFinished || Dousing);
+            if (animating || !Mathf.Approximately(day, appliedDay)) Apply();
         }
 
         void Apply()
@@ -342,6 +361,7 @@ namespace NycGame.Look
             appliedDay = day;
             var s = Sample(day, dayBase);
             float progress = IgniteProgress;
+            float douse = Dousing ? Mathf.Clamp01((Time.time - douseStart) / douseSeconds) : 0f;
 
             // Sun, or the moon once the sun is gone (both are near zero where they swap).
             if (sun != null)
@@ -375,7 +395,7 @@ namespace NycGame.Look
 
             var ambient = ambientBase * s.ambientScale;
             var night = new SphericalHarmonicsL2();
-            var ground = s.ambientGround + cityBounce * Mathf.SmoothStep(0f, 1f, progress);
+            var ground = s.ambientGround + cityBounce * (Mathf.SmoothStep(0f, 1f, progress) * (1f - douse));
             night.AddAmbientLight(s.ambientEquator);
             night.AddDirectionalLight(Vector3.up, s.ambientSky - s.ambientEquator, 1f);
             night.AddDirectionalLight(Vector3.down, ground - s.ambientEquator, 1f);
@@ -395,7 +415,19 @@ namespace NycGame.Look
 
             // Ignition ripple and the night levels every NycNight.hlsl shader reads.
             float radius = 0f, edge = 0f;
-            if (Ignited)
+            if (Ignited && Dousing)
+            {
+                radius = DouseRadius(douse, rippleRadius + 250f);
+                edge = IgniteEdge(1f - douse);
+                if (douse >= 1f)
+                {
+                    Ignited = false;
+                    igniteFinished = false;
+                    douseStart = -1f;
+                    radius = edge = 0f;
+                }
+            }
+            else if (Ignited)
             {
                 igniteFinished = progress >= 1f;
                 radius = igniteFinished ? 1e5f : IgniteRadius(progress, rippleRadius + 250f);
@@ -406,7 +438,7 @@ namespace NycGame.Look
             Shader.SetGlobalFloat(EdgeId, edge);
             Shader.SetGlobalVector(LitId, new Vector4(s.windowDim, s.windowBoost, s.windowShareBefore, s.windowShareAfter));
             Shader.SetGlobalVector(GlowId, new Vector4(s.lampLevel, s.carLevel, s.lampLevel, 0f));
-            CarLevel = Ignited ? 1f : s.carLevel;
+            CarLevel = Ignited ? Mathf.Max(s.carLevel, 1f - douse) : s.carLevel;
 
             if (nightGlow != null) nightGlow.enabled = Ignited || s.lampLevel > 0f;
             bands?.Apply(s, radius, edge, Time.timeSinceLevelLoad);

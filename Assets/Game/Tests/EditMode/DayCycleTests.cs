@@ -108,6 +108,20 @@ namespace NycGame.Tests
         }
 
         [Test]
+        public void DouseRunsTheRippleBackToTheTower()
+        {
+            float previous = float.MaxValue;
+            for (int i = 0; i <= 100; i++)
+            {
+                float r = DayCycle.DouseRadius(i / 100f, 1300f);
+                Assert.LessOrEqual(r, previous);
+                previous = r;
+            }
+            Assert.AreEqual(1300f, DayCycle.DouseRadius(0f, 1300f), 1e-3f);
+            Assert.Less(DayCycle.DouseRadius(1f, 1300f), 10f);
+        }
+
+        [Test]
         public void LightsAreOffAheadOfTheRippleAndSteadyWellBehindIt()
         {
             Assert.Less(EmissionBands.IgniteLevel(100f, 50f, 200f, 0.3f, 1f), 0f);
