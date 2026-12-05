@@ -40,7 +40,6 @@ MODELS = {
     "dining_table": "1k",
     "GreenChair_01": "1k",
     "fancy_picture_frame_01": "1k",
-    "hanging_picture_frame_01": "1k",
     "hanging_picture_frame_02": "1k",
     "vintage_day_bed": "1k",
     "stone_fire_pit": "1k",

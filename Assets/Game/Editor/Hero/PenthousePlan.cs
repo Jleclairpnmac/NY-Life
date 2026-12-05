@@ -87,12 +87,12 @@ namespace NycGame.EditorTools
         /// <summary>Real-time point lights inside (Y above the floor); the fire bowl adds one more.</summary>
         public static readonly (Vector3 position, float range, float intensity)[] Lights =
         {
-            (new Vector3(409f, 4.8f, 304f), 9f, 2.2f),
-            (new Vector3(409f, 4.8f, 314f), 9f, 2.2f),
-            (new Vector3(421f, 4.8f, 314f), 9f, 2.2f),
-            (new Vector3(415f, 3.7f, 304.6f), 7f, 1.8f),
-            (new Vector3(421.6f, 3.6f, 303.4f), 6f, 1.6f),
-            (new Vector3(420.5f, 4.8f, 310.5f), 7f, 1.4f),
+            (new Vector3(409f, 4.6f, 304f), 11f, 14f),
+            (new Vector3(409f, 4.6f, 314f), 11f, 14f),
+            (new Vector3(421f, 4.6f, 314f), 11f, 14f),
+            (new Vector3(415f, 3.7f, 304.6f), 8f, 8f),
+            (new Vector3(421.6f, 3.6f, 303.4f), 8f, 8f),
+            (new Vector3(420.5f, 4.6f, 310.5f), 9f, 9f),
         };
 
         public static readonly Vector3 FireBowl = new Vector3(426.4f, 0.3f, 298.4f);
@@ -159,7 +159,7 @@ namespace NycGame.EditorTools
 
                 // Art on the core: one by the doors, two on the west face
                 P(Prop.ArtFancy, 413.75f, 307.68f, 180f, 0.6f, 0.02f, 0.46f, 1.4f),
-                P(Prop.ArtTall, 413.18f, 308.6f, -90f, 0.59f, 0.02f, 0.84f, 1.3f),
+                P(Prop.ArtFancy, 413.18f, 308.6f, -90f, 0.6f, 0.02f, 0.46f, 1.45f),
                 P(Prop.ArtWide, 413.18f, 310.4f, -90f, 0.75f, 0.03f, 0.5f, 1.55f),
 
                 // Terrace

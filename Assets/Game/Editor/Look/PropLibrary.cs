@@ -11,7 +11,7 @@ namespace NycGame.EditorTools
         StreetLamp, Hydrant, TrashCan, Planter, PottedPlant, Sofa, CoffeeTable, BarStool, LoungeChair,
         // Penthouse (Art Deco kit)
         SofaVelvet, SofaWine, ArmChairVelvet, ArmChairLeather, DiningTable, DiningChair,
-        ArtFancy, ArtTall, ArtWide, Daybed, FirePit, SideTable,
+        ArtFancy, ArtWide, Daybed, FirePit, SideTable,
     }
 
     /// <summary>
@@ -63,7 +63,6 @@ namespace NycGame.EditorTools
             [Prop.DiningTable] = new Spec { model = "dining_table", height = 0.88f, cullScreen = 0.01f, castShadows = true },
             [Prop.DiningChair] = new Spec { model = "GreenChair_01", height = 1.06f, cullScreen = 0.01f, castShadows = true, webTexture = 256 },
             [Prop.ArtFancy] = new Spec { model = "fancy_picture_frame_01", height = 0.46f, cullScreen = 0.01f, collider = false, webTexture = 256 },
-            [Prop.ArtTall] = new Spec { model = "hanging_picture_frame_01", height = 0.84f, cullScreen = 0.01f, collider = false, webTexture = 256, keepMaterial = m => !m.EndsWith("_glass") },
             [Prop.ArtWide] = new Spec { model = "hanging_picture_frame_02", height = 0.5f, cullScreen = 0.01f, collider = false, webTexture = 256, keepMaterial = m => !m.EndsWith("_glass") },
             [Prop.Daybed] = new Spec { model = "vintage_day_bed", height = 1.13f, cullScreen = 0.01f, castShadows = true },
             [Prop.FirePit] = new Spec { model = "stone_fire_pit", height = 0.39f, cullScreen = 0.01f, castShadows = true },

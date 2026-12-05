@@ -205,11 +205,14 @@ namespace NycGame.EditorTools
         static Color MarblePixel(int x, int y, int s, Color stone, Color vein, float smoothness, int seed)
         {
             float u = (x + 0.5f) / s, v = (y + 0.5f) / s;
-            float warp = Fbm(u * 3f + seed, v * 3f) * 4f;
-            float line = Mathf.Abs(Mathf.Sin((u * 2.5f + v * 1.5f + warp) * Mathf.PI));
-            float veins = Mathf.Pow(1f - line, 18f);
+            // Veins run diagonally, wander a little and fade in and out, with fainter cross-veins.
+            float warp = (Fbm(u * 4f + seed, v * 4f) - 0.5f) * 0.9f + (Fbm(u * 14f, v * 14f + seed) - 0.5f) * 0.12f;
+            float main = Mathf.Pow(1f - Mathf.Abs(Mathf.Sin((u * 1.3f + v * 0.8f + warp) * Mathf.PI * 2.2f)), 30f);
+            main *= Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.38f, 0.62f, Fbm(u * 3f + 11f, v * 3f + seed)));
+            float cross = Mathf.Pow(1f - Mathf.Abs(Mathf.Sin((u * 0.4f - v * 1.1f + warp * 1.6f) * Mathf.PI * 5f)), 60f) * 0.35f;
+            float veins = Mathf.Max(main, cross);
             float cloud = (Fbm(u * 6f, v * 6f + seed) - 0.5f) * 0.12f;
-            var c = Color.Lerp(stone + new Color(cloud, cloud, cloud), vein, veins * 0.85f);
+            var c = Color.Lerp(stone + new Color(cloud, cloud, cloud), vein, veins * 0.7f);
             bool grout = Mathf.Min(Mathf.Min(u, 1f - u), Mathf.Min(v, 1f - v)) < 0.004f;
             if (grout) c *= 0.6f;
             c.a = grout ? 0.3f : smoothness;

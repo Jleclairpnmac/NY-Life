@@ -10,7 +10,7 @@ namespace NycGame.Tests
         static readonly Prop[] Penthouse =
         {
             Prop.SofaVelvet, Prop.SofaWine, Prop.ArmChairVelvet, Prop.ArmChairLeather, Prop.DiningTable, Prop.DiningChair,
-            Prop.ArtFancy, Prop.ArtTall, Prop.ArtWide, Prop.Daybed, Prop.FirePit, Prop.SideTable,
+            Prop.ArtFancy, Prop.ArtWide, Prop.Daybed, Prop.FirePit, Prop.SideTable,
         };
 
         [Test]
@@ -46,7 +46,7 @@ namespace NycGame.Tests
         [Test]
         public void PictureFrames_HaveNoGlowingGlass()
         {
-            foreach (var prop in new[] { Prop.ArtFancy, Prop.ArtTall, Prop.ArtWide })
+            foreach (var prop in new[] { Prop.ArtFancy, Prop.ArtWide })
                 foreach (var m in Mats(prop))
                 {
                     Assert.IsFalse(m.name.EndsWith("_glass"), $"{prop} {m.name}");

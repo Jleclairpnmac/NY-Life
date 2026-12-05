@@ -130,7 +130,7 @@ namespace NycGame.Tests
             Assert.AreEqual(5, Count(PieceKind.Prop, Prop.BarStool));
             Assert.AreEqual(2, Count(PieceKind.Prop, Prop.Daybed));
             Assert.AreEqual(1, Count(PieceKind.Prop, Prop.FirePit));
-            Assert.AreEqual(3, PenthousePlan.Items.Count(i => i.prop == Prop.ArtFancy || i.prop == Prop.ArtTall || i.prop == Prop.ArtWide));
+            Assert.AreEqual(3, PenthousePlan.Items.Count(i => i.prop == Prop.ArtFancy || i.prop == Prop.ArtWide));
             Assert.GreaterOrEqual(Count(PieceKind.Topiary), 4);
             Assert.GreaterOrEqual(Count(PieceKind.Lantern), 8);
         }

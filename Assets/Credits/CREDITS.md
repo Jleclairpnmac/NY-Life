@@ -30,7 +30,6 @@
 | Model | dining_table | 1k | https://polyhaven.com/a/dining_table |
 | Model | GreenChair_01 | 1k | https://polyhaven.com/a/GreenChair_01 |
 | Model | fancy_picture_frame_01 | 1k | https://polyhaven.com/a/fancy_picture_frame_01 |
-| Model | hanging_picture_frame_01 | 1k | https://polyhaven.com/a/hanging_picture_frame_01 |
 | Model | hanging_picture_frame_02 | 1k | https://polyhaven.com/a/hanging_picture_frame_02 |
 | Model | vintage_day_bed | 1k | https://polyhaven.com/a/vintage_day_bed |
 | Model | stone_fire_pit | 1k | https://polyhaven.com/a/stone_fire_pit |

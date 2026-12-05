@@ -98,7 +98,7 @@ namespace NycGame.EditorTools
             f.Box(mm, Mat.Brass, 0f, 0.06f, 0f, width - 0.12f, 0.02f, depth - 0.12f);
         }
 
-        static readonly Mat[] Spines = { Mat.VelvetWine, Mat.VelvetEmerald, Mat.Leather, Mat.Lacquer, Mat.MarbleWhite };
+        static readonly Mat[] Spines = { Mat.VelvetWine, Mat.VelvetEmerald, Mat.Leather, Mat.Lacquer, Mat.Limestone };
 
         /// <summary>Walnut bookcase, five shelves of books with an occasional gap; the same books for the same <paramref name="seed"/>.</summary>
         public static void Bookcase(MatMesh mm, Vector3 pos, float yaw, float width, float height, int seed)
