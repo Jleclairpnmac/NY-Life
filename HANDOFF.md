@@ -6,7 +6,7 @@ Last updated: 5 December 2026.
 > **Where things stand right now:** the Luxury City project is under way. Phases 0 (night-lighting
 > fixes), 1 (Art Deco penthouse) and 2 (shops, plus the Empire State / pencil tower fixes) are done
 > and on `main`. Phase 3 (streets) and the Meridian's grand lobby and forecourt are built and
-> committed on `luxury-phase-3`, waiting for a web build. See section 2, item 6.
+> shipped to `main` with a fresh web build. See section 2, item 6.
 
 - Repo: https://github.com/clairity253/NY-Life (branch `main`)
 - Playable web build: GitHub Pages serves the `docs/` folder of `main`
@@ -74,8 +74,8 @@ Four design specs live in `docs/superpowers/specs/`, and the first three have im
    playing afterwards, and the pause menu has **Play again**. Distant windows at night are sparse
    "specks" (`FarFacade.shader`) so the far skyline looks realistic.
 6. **Luxury City** (`docs/superpowers/specs/2026-12-04-luxury-city-design.md`), in progress. Art Deco
-   glamour throughout, hybrid sourcing (code-built plus CC0 models), 30 MB extra web budget
-   (`totalSizeBytes` at most 141,806,847). Delivered in phases, each with its own plan in
+   glamour throughout, hybrid sourcing (code-built plus CC0 models), web size limit set by GitHub Pages
+   (no single published file over 100 MB, warning above 50 MB; site under 1 GB). Delivered in phases, each with its own plan in
    `docs/superpowers/plans/`:
    - **Phase 0, fixes** (`2026-12-04-luxury-city-phase-0.md`), branch `luxury-phase-0`:
      - Done and committed (158 tests pass): emission really switches on for glowing materials
@@ -123,10 +123,10 @@ Four design specs live in `docs/superpowers/specs/`, and the first three have im
        15 intensity at y 5.95) aren't crowded out by the penthouse's lights. URP allows 4 extra
        lights per object. A solid bronze band box used to hide the whole lobby ceiling; it is now
        a perimeter ring.
-     - Next: web build, budget check (extra 30 MB allowed, `totalSizeBytes` <= 141,806,847),
-       publish, merge to `main`.
+     - Web build published (`totalSizeBytes` 115,322,486; largest file `WebBuild.data.unityweb`
+       50.3 MB, under the 100 MB GitHub limit; browser check clean); merged to `main`.
 
-The web build in `docs/` matches the Phase 2 code.
+The web build in `docs/` matches the Phase 3 code.
 
 Deviations from the Better Buildings plan: tower windows are flat quads in front of the wall rather than
 recessed; no separate cast-iron material; no colour bands on the Empire State crown; shop bays can be as
