@@ -7,9 +7,9 @@ Last updated: 5 December 2026.
 > and realistic pencil towers) on branch `luxury-phase-0`. See section 2, item 6, for exactly what is
 > done and the next step.
 
-- Repo: https://github.com/Jleclairpnmac/NY-Life (branch `main`)
+- Repo: https://github.com/clairity253/NY-Life (branch `main`)
 - Playable web build: GitHub Pages serves the `docs/` folder of `main`
-  (https://jleclairpnmac.github.io/NY-Life/). Add `?fps` to the URL for a frame counter.
+  (https://clairity253.github.io/NY-Life/). Add `?fps` to the URL for a frame counter.
 - Author identity for commits: **Anonymous <anonymous@example.com>**. Do not put a real name anywhere
   in the project (code, docs, commits, credits).
 
@@ -121,7 +121,7 @@ Each should get its own design spec and implementation plan in `docs/superpowers
 ### Clone
 
 ```powershell
-git clone https://github.com/Jleclairpnmac/NY-Life.git
+git clone https://github.com/clairity253/NY-Life.git
 cd NY-Life
 git config user.name "Anonymous"
 git config user.email "anonymous@example.com"
