@@ -64,5 +64,14 @@ namespace NycGame.Tests
                 Object.DestroyImmediate(mesh);
             }
         }
+
+        [Test]
+        public void EmpireStateCrown_IsFloodlit()
+        {
+            var esb = LandmarkBuilder.Placements(Grid()).Find(x => x.kind == Landmark.EmpireState);
+            var mm = new MatMesh();
+            LandmarkBuilder.Build(esb, mm);
+            Assert.Greater(mm[Mat.LimestoneFlood].VertexCount, 0);
+        }
     }
 }

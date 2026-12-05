@@ -28,6 +28,8 @@ namespace NycGame.EditorTools
         InteriorWindow, SignBoard, Mural, Gate, Awning0, Awning1, Awning2, Awning3, Awning4, Awning5,
         // Distant skyline (shader-driven)
         FarFacade, AviationLight,
+        // Night-only floodlit stone and matte distant crowns
+        FarSlate, FarCopper, LimestoneFlood,
     }
 
     /// <summary>
@@ -194,6 +196,12 @@ namespace NycGame.EditorTools
                 case Mat.SpireLight:
                     m = Solid(Color.white, 0.5f);
                     m.SetColor("_EmissionColor", Color.white * 3f);
+                    break;
+                case Mat.FarSlate: m = Solid(new Color(0.18f, 0.19f, 0.2f), 0.3f); break;
+                case Mat.FarCopper: m = Solid(new Color(0.32f, 0.45f, 0.4f), 0.3f); break;
+                case Mat.LimestoneFlood:
+                    m = Solid(new Color(0.86f, 0.8f, 0.7f), 0.25f);
+                    m.SetColor("_EmissionColor", new Color(1f, 0.86f, 0.66f) * 1.5f);
                     break;
 
                 case Mat.InteriorWindow:

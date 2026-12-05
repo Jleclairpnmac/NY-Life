@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using NycGame.City;
 using NycGame.Look;
 using UnityEngine;
@@ -150,17 +150,19 @@ namespace NycGame.EditorTools
             return Mathf.Max(y, peak);
         }
 
+        /// <summary>Pyramid cap in dark slate or weathered copper, picked from the lot position so the ring's random sequence is unchanged.</summary>
         static void Pyramid(MatMesh mm, Rect r, float y, float height)
         {
+            var mat = (Mathf.FloorToInt(r.center.x * 0.37f + r.center.y * 0.61f) & 1) == 0 ? Mat.FarSlate : Mat.FarCopper;
             var apex = new Vector3(r.center.x, y + height, r.center.y);
             var p00 = new Vector3(r.xMin, y, r.yMin);
             var p10 = new Vector3(r.xMax, y, r.yMin);
             var p11 = new Vector3(r.xMax, y, r.yMax);
             var p01 = new Vector3(r.xMin, y, r.yMax);
-            mm.Quad(Mat.StainlessCrown, p10, p00, apex, apex, 4f);
-            mm.Quad(Mat.StainlessCrown, p11, p10, apex, apex, 4f);
-            mm.Quad(Mat.StainlessCrown, p01, p11, apex, apex, 4f);
-            mm.Quad(Mat.StainlessCrown, p00, p01, apex, apex, 4f);
+            mm.Quad(mat, p10, p00, apex, apex, 4f);
+            mm.Quad(mat, p11, p10, apex, apex, 4f);
+            mm.Quad(mat, p01, p11, apex, apex, 4f);
+            mm.Quad(mat, p00, p01, apex, apex, 4f);
         }
     }
 }

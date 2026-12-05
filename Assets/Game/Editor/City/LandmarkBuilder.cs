@@ -119,15 +119,15 @@ namespace NycGame.EditorTools
             foreach (var t in crown)
             {
                 float tw = w * t.fx, td = d * t.fz;
-                mm.Mass(Mat.Limestone, Mat.Roof, Centered(c, tw, td), y0, t.top, 2f, 4f);
+                mm.Mass(Mat.LimestoneFlood, Mat.Roof, Centered(c, tw, td), y0, t.top, 2f, 4f);
                 LightBand(mm, c, tw, td, t.top);
                 y0 = t.top;
             }
 
             float mastTop = p.roof + 39f;
-            mm[Mat.Limestone].AddCylinder(new Vector3(c.x, p.roof, c.z), 6f, 24f, 16, 0, 2f);
+            mm[Mat.LimestoneFlood].AddCylinder(new Vector3(c.x, p.roof, c.z), 6f, 24f, 16, 0, 2f);
             mm[Mat.CrownLight].AddCylinder(new Vector3(c.x, p.roof + 24f, c.z), 4.8f, 7f, 16, 0, 2f);
-            mm[Mat.Limestone].AddCylinder(new Vector3(c.x, p.roof + 31f, c.z), 3.6f, 6f, 16, 0, 2f, mastTop - (p.roof + 37f));
+            mm[Mat.LimestoneFlood].AddCylinder(new Vector3(c.x, p.roof + 31f, c.z), 3.6f, 6f, 16, 0, 2f, mastTop - (p.roof + 37f));
             mm[Mat.Steel].AddCylinder(new Vector3(c.x, mastTop - 2f, c.z), 0.9f, p.tip - 3f - (mastTop - 2f), 8, 0, 1f);
             mm[Mat.SpireLight].AddCylinder(new Vector3(c.x, p.tip - 3f, c.z), 0.5f, 3f, 6, 0, 1f);
         }

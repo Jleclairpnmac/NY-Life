@@ -39,6 +39,25 @@ namespace NycGame.Tests
         }
 
         [Test]
+        public void CrownedTowers_HaveMatteRoofs_NotStainless()
+        {
+            var palette = ScriptableObject.CreateInstance<Palette>();
+            int slate = 0, copper = 0;
+            for (int seed = 0; seed < 60; seed++)
+            {
+                var mm = new MatMesh();
+                SkylineRing.BuildLot(mm, new Rect(seed * 37f, seed * 11f, 30f, 30f), SkylineRing.Archetype.CrownedTower, new System.Random(seed), palette);
+                Assert.AreEqual(0, mm[Mat.StainlessCrown].VertexCount);
+                if (mm[Mat.FarSlate].VertexCount > 0) slate++;
+                if (mm[Mat.FarCopper].VertexCount > 0) copper++;
+            }
+            Assert.AreEqual(60, slate + copper);
+            Assert.Greater(slate, 0);
+            Assert.Greater(copper, 0);
+            Object.DestroyImmediate(palette);
+        }
+
+        [Test]
         public void VertexColour_IsStoredOnlyWhenSet()
         {
             var plain = new MeshBuilder(1);
