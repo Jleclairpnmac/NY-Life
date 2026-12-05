@@ -101,14 +101,24 @@ Mesh:
       m_Extent: {x: 37.2471, y: 41.5, z: 41.175003}
   - serializedVersion: 2
     firstByte: 228120
-    indexCount: 156
+    indexCount: 84
     topology: 0
     baseVertex: 0
     firstVertex: 38020
-    vertexCount: 104
+    vertexCount: 56
     localAABB:
-      m_Center: {x: 575, y: 72.9, z: 430}
-      m_Extent: {x: 60.150024, y: 70.450005, z: 45.149994}
+      m_Center: {x: 575, y: 2.8000002, z: 430}
+      m_Extent: {x: 60.150024, y: 0.35000002, z: 45.149994}
+  - serializedVersion: 2
+    firstByte: 228456
+    indexCount: 72
+    topology: 0
+    baseVertex: 0
+    firstVertex: 38076
+    vertexCount: 48
+    localAABB:
+      m_Center: {x: 619.67163, y: 139.05, z: 452.75}
+      m_Extent: {x: 6.0964355, y: 4.300003, z: 11.080002}
   - serializedVersion: 2
     firstByte: 228744
     indexCount: 28164
@@ -304,6 +314,11 @@ Mesh:
       m_LodBias: 0
     m_NumLevels: 1
     m_SubMeshes:
+    - serializedVersion: 2
+      m_Levels:
+      - serializedVersion: 1
+        m_IndexStart: 0
+        m_IndexCount: 0
     - serializedVersion: 2
       m_Levels:
       - serializedVersion: 1
