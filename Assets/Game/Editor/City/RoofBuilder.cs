@@ -83,7 +83,7 @@ namespace NycGame.EditorTools
             {
                 var tier = new Rect(r.center.x - r.width * s * 0.5f, r.center.y - r.height * s * 0.5f, r.width * s, r.height * s);
                 mm.Mass(p.wall, Mat.Roof, tier, y, y + 3.4f, 2.5f, 4f);
-                mm.Mass(Mat.WarmLight, Mat.Roof, new Rect(tier.x - 0.1f, tier.y - 0.1f, tier.width + 0.2f, tier.height + 0.2f), y + 3.4f, y + 4f, 1f, 4f);
+                mm.Mass(Mat.CrownLight, Mat.Roof, new Rect(tier.x - 0.1f, tier.y - 0.1f, tier.width + 0.2f, tier.height + 0.2f), y + 3.4f, y + 4f, 1f, 4f);
                 y += 4f;
             }
         }

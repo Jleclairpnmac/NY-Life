@@ -128,5 +128,27 @@ namespace NycGame.Tests
             Assert.Less(EmissionBands.IgniteLevel(0f, 0f, 0f, 0f, 1f), 0f);
             Assert.AreEqual(1f, EmissionBands.IgniteLevel(1e5f, 220f, 500f, 0.3f, 7f), 1e-4f);
         }
+
+        [Test]
+        public void BeforeTheRipple_FacadesAndFloodlightsStayDark_LightFittingsGlow()
+        {
+            var lit = Shader.Find("Universal Render Pipeline/Lit");
+            var facade = new Material(lit); facade.SetColor("_EmissionColor", Color.white);
+            var fitting = new Material(lit); fitting.SetColor("_EmissionColor", Color.white);
+            var flood = new Material(lit); flood.SetColor("_EmissionColor", Color.white);
+            var bands = new EmissionBands(new[] { facade }, new[] { fitting }, new[] { flood });
+            bands.Apply(new DaySample { windowDim = 0f, windowBoost = 0f, lampLevel = 0f }, 0f, 0f, 0f);
+            for (int b = 0; b < EmissionBands.BandCount; b++)
+            {
+                Assert.AreEqual(0f, bands.BandMaterial(facade, b).GetColor("_EmissionColor").maxColorComponent, 1e-4f, "facade");
+                Assert.AreEqual(0f, bands.BandMaterial(flood, b).GetColor("_EmissionColor").maxColorComponent, 1e-4f, "flood");
+                Assert.Greater(bands.BandMaterial(fitting, b).GetColor("_EmissionColor").maxColorComponent, 0.5f, "fitting");
+            }
+            foreach (var source in new[] { facade, fitting, flood })
+            {
+                for (int b = 0; b < EmissionBands.BandCount; b++) Object.DestroyImmediate(bands.BandMaterial(source, b));
+                Object.DestroyImmediate(source);
+            }
+        }
     }
 }

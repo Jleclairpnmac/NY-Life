@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using NycGame.Look;
 using UnityEditor;
 using UnityEngine;
@@ -27,7 +28,9 @@ namespace NycGame.EditorTools
         const float RoadY = 0.03f;
 
         static readonly Mat[] FacadeEmitters = { Mat.FarBrick, Mat.FarStone, Mat.FarGrey, Mat.FarGlass, Mat.CurtainBlue, Mat.CurtainBronze };
-        static readonly Mat[] LightEmitters = { Mat.WarmLight, Mat.CrownLight, Mat.SpireLight, Mat.SignBoard };
+        static readonly Mat[] LightEmitters = { Mat.WarmLight, Mat.SignBoard };
+        // Night-only: off by day, on with the street lamps at dusk, full once the ripple passes.
+        static readonly Mat[] FloodEmitters = { Mat.CrownLight, Mat.SpireLight, Mat.LimestoneFlood };
 
         public static DayCycle Build(Transform parent, Light sun, Volume volume, ReflectionProbe[] cityProbes, Material skybox)
         {
@@ -50,7 +53,7 @@ namespace NycGame.EditorTools
             day.skyTemplate = SkyMaterial(skybox);
             day.facadeEmitters = MaterialLibrary.Get(FacadeEmitters);
             day.lightEmitters = MaterialLibrary.Get(LightEmitters);
-            day.lampEmitters = new[] { lantern };
+            day.lampEmitters = new[] { lantern }.Concat(MaterialLibrary.Get(FloodEmitters)).ToArray();
             day.defaultOrigin = origin;
             day.rippleRadius = RippleRadius(origin, day.facadeEmitters);
 

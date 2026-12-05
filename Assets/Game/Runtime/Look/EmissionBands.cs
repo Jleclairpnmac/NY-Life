@@ -9,7 +9,8 @@ namespace NycGame.Look
     /// (curtain walls, distant blocks) and for light fittings. Each such material gets one runtime
     /// copy per distance band from the ignition origin; renderers in the scene are pointed at their
     /// band's copy, and each band's emission follows the ripple the way NycNight.hlsl does.
-    /// The shared material assets are never touched.
+    /// The shared material assets are never touched. Facades are dark until the ripple passes; light
+    /// fittings glow from the start; lamps and floodlights follow the lamp level until the ripple passes.
     /// </summary>
     public sealed class EmissionBands
     {
@@ -104,7 +105,7 @@ namespace NycGame.Look
                     float v;
                     switch (source.kind)
                     {
-                        case Kind.Facade: v = passed ? level * (1f + s.windowBoost) : 1f - s.windowDim; break;
+                        case Kind.Facade: v = passed ? level * (1f + s.windowBoost) : 0f; break;
                         case Kind.Light: v = passed ? level * (1f + s.windowBoost) : 1f; break;
                         default: v = passed ? level : s.lampLevel; break;
                     }
@@ -115,6 +116,10 @@ namespace NycGame.Look
                 }
             }
         }
+
+        /// <summary>The runtime copy of <paramref name="source"/> used for <paramref name="band"/>, or null.</summary>
+        public Material BandMaterial(Material source, int band) =>
+            source != null && sources.TryGetValue(source, out var s) ? s.bands[band] : null;
 
         /// <summary>
         /// C# twin of NycIgnite in NycNight.hlsl: -1 before the ripple reaches <paramref name="distance"/>,
