@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using NycGame.Look;
 using NycGame.Story;
 using NycGame.World;
 using UnityEditor;
@@ -9,8 +10,9 @@ using L = NycGame.EditorTools.HeroLayout;
 namespace NycGame.EditorTools
 {
     /// <summary>
-    /// Contents of the additive Penthouse scene: furniture, the bar, lighting, area zones and a
-    /// reflection probe. The shell, core and terrace railing live in the City scene.
+    /// Contents of the additive Penthouse scene, built from <see cref="PenthousePlan"/>: the Art Deco
+    /// zones, wall finishes, coffered ceiling, terrace dressing, lights, fire bowl, party, area zones and
+    /// a reflection probe. The shell, core and terrace railing live in the City scene.
     /// </summary>
     public static class PenthouseBuilder
     {
@@ -23,31 +25,99 @@ namespace NycGame.EditorTools
             var t = L.TierRect;
 
             var mm = new MatMesh();
-            var colliders = new GameObject("Colliders").transform;
-            colliders.SetParent(root, false);
-            void Col(Vector3 min, Vector3 max)
+            var colliders = Group(root, "Colliders");
+            var props = Group(root, "Furniture");
+
+            BuildArrival(mm, y, top);
+            BuildBar(mm, colliders, y, top);
+            BuildMirror(mm, y);
+            BuildCeiling(mm, top);
+            foreach (var item in PenthousePlan.Items) Place(item, mm, props, colliders, y, top);
+            mm.CreateObject("PenthouseDecor", root, $"{MeshFolder}/PenthouseDecor.asset");
+
+            var lights = Group(root, "Lights");
+            foreach (var (p, range, intensity) in PenthousePlan.Lights)
+                HeroTowerBuilder.PointLight(lights, new Vector3(p.x, y + p.y, p.z), range, intensity);
+            BuildFire(root, y);
+            BuildParty(root, y);
+
+            HeroTowerBuilder.Probe(root, "PenthouseProbe", new Vector3(r.center.x, y + 2.7f, r.center.y), new Vector3(r.width, top - y, r.height));
+            HeroTowerBuilder.Zone(root, "PenthouseZone", Area.Penthouse, 5, new Vector3(r.xMin, y, r.yMin), new Vector3(r.xMax, top, r.yMax));
+            HeroTowerBuilder.Zone(root, "TerraceZone", Area.Terrace, 3, new Vector3(t.xMin, y, t.yMin), new Vector3(t.xMax, y + 6f, t.yMax));
+        }
+
+        static Transform Group(Transform root, string name)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(root, false);
+            return go.transform;
+        }
+
+        static void Col(Transform parent, Vector3 min, Vector3 max)
+        {
+            var go = new GameObject("Collider");
+            go.transform.SetParent(parent, false);
+            go.transform.position = (min + max) * 0.5f;
+            go.AddComponent<BoxCollider>().size = max - min;
+            go.isStatic = true;
+        }
+
+        /// <summary>Marble checker floor with brass edging, brass inlay on the black marble core and a Deco fan over the doors.</summary>
+        static void BuildArrival(MatMesh mm, float y, float top)
+        {
+            var a = PenthousePlan.ArrivalFloor;
+            float fy = y + 0.004f;
+            mm.Quad(Mat.MarbleChecker, new Vector3(a.xMin, fy, a.yMin), new Vector3(a.xMin, fy, a.yMax), new Vector3(a.xMax, fy, a.yMax), new Vector3(a.xMax, fy, a.yMin), 1f);
+            mm.BoxMinMax(Mat.Brass, new Vector3(a.xMin - 0.04f, y, a.yMin - 0.04f), new Vector3(a.xMax + 0.04f, y + 0.008f, a.yMin), 1f);
+            mm.BoxMinMax(Mat.Brass, new Vector3(a.xMin - 0.04f, y, a.yMin), new Vector3(a.xMin, y + 0.008f, a.yMax), 1f);
+            mm.BoxMinMax(Mat.Brass, new Vector3(a.xMax, y, a.yMin), new Vector3(a.xMax + 0.04f, y + 0.008f, a.yMax), 1f);
+
+            var c = PenthousePlan.Core;
+            float z = c.yMin - 0.012f;
+            foreach (float x in new[] { c.xMin + 0.22f, c.xMax - 0.22f })
+                mm.BoxMinMax(Mat.Brass, new Vector3(x - 0.02f, y, z - 0.004f), new Vector3(x + 0.02f, top, c.yMin), 1f);
+            mm.BoxMinMax(Mat.Brass, new Vector3(c.xMin, y + 2.38f, z - 0.004f), new Vector3(c.xMax, y + 2.42f, c.yMin), 1f);
+
+            const float x0 = 413.5f, x1 = 416.5f, y0 = 2.48f, y1 = 3.55f;
+            mm.Quad(Mat.DecoFan, new Vector3(x1, y + y0, z), new Vector3(x0, y + y0, z), new Vector3(x0, y + y1, z), new Vector3(x1, y + y1, z), Vector2.zero, Vector2.one);
+            mm.BoxMinMax(Mat.Brass, new Vector3(x0 - 0.03f, y + y1, z - 0.01f), new Vector3(x1 + 0.03f, y + y1 + 0.03f, c.yMin), 1f);
+        }
+
+        /// <summary>Black marble bar with a white marble top and brass foot rail, lacquer back-bar cabinet, brass pendants.</summary>
+        static void BuildBar(MatMesh mm, Transform colliders, float y, float top)
+        {
+            mm.BoxMinMax(Mat.MarbleBlack, new Vector3(408.5f, y, 316.2f), new Vector3(421.5f, y + 1.05f, 317.1f), 1f);
+            mm.BoxMinMax(Mat.MarbleWhite, new Vector3(408.4f, y + 1.05f, 316.1f), new Vector3(421.6f, y + 1.1f, 317.2f), 1f);
+            mm.BoxMinMax(Mat.Brass, new Vector3(408.5f, y + 0.12f, 316.05f), new Vector3(421.5f, y + 0.16f, 316.12f), 1f);
+            mm.BoxMinMax(Mat.Lacquer, new Vector3(409f, y, 319.1f), new Vector3(421f, y + 0.95f, 319.8f), 1f);
+            mm.BoxMinMax(Mat.MarbleWhite, new Vector3(408.9f, y + 0.95f, 319.05f), new Vector3(421.1f, y + 1f, 319.85f), 1f);
+            foreach (var bar in PenthousePlan.BarBlocks)
+                Col(colliders, new Vector3(bar.xMin, y, bar.yMin), new Vector3(bar.xMax, y + 1.1f, bar.yMax));
+            for (int i = 0; i < 4; i++)
             {
-                var go = new GameObject("Collider");
-                go.transform.SetParent(colliders, false);
-                go.transform.position = (min + max) * 0.5f;
-                go.AddComponent<BoxCollider>().size = max - min;
-                go.isStatic = true;
+                float x = 410.5f + i * 3f;
+                mm.BoxMinMax(Mat.Brass, new Vector3(x - 0.01f, y + 2.6f, 316.64f), new Vector3(x + 0.01f, top, 316.66f), 1f);
+                mm[Mat.WarmLight].AddCylinder(new Vector3(x, y + 2.35f, 316.65f), 0.18f, 0.25f, 10, 0, 1f, 0.12f);
             }
+        }
 
-            // Bar along the north side, with a back bar under the glass.
-            mm.BoxMinMax(Mat.MarbleDark, new Vector3(408.5f, y, 316.2f), new Vector3(421.5f, y + 1.05f, 317.1f), 2f);
-            mm.BoxMinMax(Mat.Gold, new Vector3(408.4f, y + 1.05f, 316.1f), new Vector3(421.6f, y + 1.1f, 317.2f), 1f);
-            mm.BoxMinMax(Mat.Gold, new Vector3(408.5f, y + 0.12f, 316.1f), new Vector3(421.5f, y + 0.16f, 316.2f), 1f);
-            mm.BoxMinMax(Mat.Bronze, new Vector3(409f, y, 319.1f), new Vector3(421f, y + 0.95f, 319.8f), 1f);
-            mm.BoxMinMax(Mat.Marble, new Vector3(408.9f, y + 0.95f, 319.05f), new Vector3(421.1f, y + 1f, 319.85f), 1.5f);
-            Col(new Vector3(408.5f, y, 316.2f), new Vector3(421.5f, y + 1.1f, 317.1f));
-            Col(new Vector3(409f, y, 319.1f), new Vector3(421f, y + 1f, 319.8f));
+        /// <summary>Smoked mirror in a brass frame on the core's north face, facing the bar.</summary>
+        static void BuildMirror(MatMesh mm, float y)
+        {
+            var c = PenthousePlan.Core;
+            float z = c.yMax + 0.012f;
+            const float x0 = 413.6f, x1 = 416.4f, y0 = 0.9f, y1 = 2.9f;
+            mm.Quad(Mat.SmokedMirror, new Vector3(x0, y + y0, z), new Vector3(x1, y + y0, z), new Vector3(x1, y + y1, z), new Vector3(x0, y + y1, z), 1f);
+            mm.BoxMinMax(Mat.Brass, new Vector3(x0 - 0.04f, y + y0 - 0.04f, c.yMax), new Vector3(x1 + 0.04f, y + y0, z + 0.01f), 1f);
+            mm.BoxMinMax(Mat.Brass, new Vector3(x0 - 0.04f, y + y1, c.yMax), new Vector3(x1 + 0.04f, y + y1 + 0.04f, z + 0.01f), 1f);
+            mm.BoxMinMax(Mat.Brass, new Vector3(x0 - 0.04f, y + y0, c.yMax), new Vector3(x0, y + y1, z + 0.01f), 1f);
+            mm.BoxMinMax(Mat.Brass, new Vector3(x1, y + y0, c.yMax), new Vector3(x1 + 0.04f, y + y1, z + 0.01f), 1f);
+        }
 
-            // Rugs.
-            mm.BoxMinMax(Mat.Leather, new Vector3(406.5f, y, 301.5f), new Vector3(411.5f, y + 0.012f, 306f), 2f);
-            mm.BoxMinMax(Mat.Leather, new Vector3(406f, y, 309.5f), new Vector3(410.5f, y + 0.012f, 314.5f), 2f);
-
-            // Cove lighting around the ceiling edge.
+        /// <summary>Cove light around the edge and brass-lined coffer beams that stop short of the core.</summary>
+        static void BuildCeiling(MatMesh mm, float top)
+        {
+            var r = L.PenthouseRect;
             const float cove = 0.45f;
             void Cove(float x0, float z0, float x1, float z1) =>
                 mm.Quad(Mat.WarmLight, new Vector3(x0, top - 0.01f, z0), new Vector3(x1, top - 0.01f, z0), new Vector3(x1, top - 0.01f, z1), new Vector3(x0, top - 0.01f, z1), 1f);
@@ -55,48 +125,52 @@ namespace NycGame.EditorTools
             Cove(r.xMin + 0.3f, r.yMax - 0.3f - cove * 0.4f, r.xMax - 0.3f, r.yMax - 0.3f);
             Cove(r.xMin + 0.3f, r.yMin + 0.3f, r.xMin + 0.3f + cove * 0.4f, r.yMax - 0.3f);
             Cove(r.xMax - 0.3f - cove * 0.4f, r.yMin + 0.3f, r.xMax - 0.3f, r.yMax - 0.3f);
-            // Pendant lights over the bar.
-            for (int i = 0; i < 4; i++)
+
+            foreach (float z in new[] { 302.5f, 305f, 315f, 317.5f })
             {
-                float x = 410.5f + i * 3f;
-                mm.BoxMinMax(Mat.Gold, new Vector3(x - 0.01f, y + 2.6f, 316.64f), new Vector3(x + 0.01f, top, 316.66f), 1f);
-                mm[Mat.WarmLight].AddCylinder(new Vector3(x, y + 2.35f, 316.65f), 0.18f, 0.25f, 10, 0, 1f, 0.12f);
+                mm.BoxMinMax(Mat.Plaster, new Vector3(r.xMin + 0.8f, top - 0.2f, z - 0.11f), new Vector3(r.xMax - 0.8f, top, z + 0.11f), 1f);
+                mm.BoxMinMax(Mat.Brass, new Vector3(r.xMin + 0.8f, top - 0.21f, z - 0.02f), new Vector3(r.xMax - 0.8f, top - 0.2f, z + 0.02f), 1f);
             }
+            foreach (float x in new[] { 407.5f, 410f, 420f, 422.5f })
+            {
+                mm.BoxMinMax(Mat.Plaster, new Vector3(x - 0.11f, top - 0.2f, r.yMin + 0.8f), new Vector3(x + 0.11f, top, r.yMax - 0.8f), 1f);
+                mm.BoxMinMax(Mat.Brass, new Vector3(x - 0.02f, top - 0.21f, r.yMin + 0.8f), new Vector3(x + 0.02f, top - 0.2f, r.yMax - 0.8f), 1f);
+            }
+        }
 
-            mm.CreateObject("PenthouseDecor", root, $"{MeshFolder}/PenthouseDecor.asset");
+        static void Place(PlanItem item, MatMesh mm, Transform props, Transform colliders, float floor, float top)
+        {
+            var p = new Vector3(item.position.x, floor + item.position.y, item.position.z);
+            switch (item.kind)
+            {
+                case PieceKind.Prop: HeroTowerBuilder.PlaceProp(item.prop, p, item.yaw, props); return;
+                case PieceKind.Chandelier: DecoPieces.Chandelier(mm, new Vector3(p.x, top, p.z), item.size.x * 0.5f); return;
+                case PieceKind.BackBar: DecoPieces.BackBar(mm, p, item.yaw, item.size.x, item.height, 5); return;
+                case PieceKind.Lantern: DecoPieces.Lantern(mm, p); return;
+                case PieceKind.Rug: DecoPieces.Rug(mm, item.Footprint, p.y + 0.008f); return;
+                case PieceKind.Piano: DecoPieces.GrandPiano(mm, p, item.yaw); break;
+                case PieceKind.FloorLamp: DecoPieces.FloorLamp(mm, p); break;
+                case PieceKind.Bookcase: DecoPieces.Bookcase(mm, p, item.yaw, item.size.x, item.height, Mathf.RoundToInt(p.x * 7f + p.z)); break;
+                case PieceKind.CoffeeTable: DecoPieces.CoffeeTable(mm, p, item.yaw, item.size.x, item.size.y, item.height); break;
+                case PieceKind.Topiary: DecoPieces.Topiary(mm, p); break;
+            }
+            var f = item.Footprint;
+            Col(colliders, new Vector3(f.xMin, p.y, f.yMin), new Vector3(f.xMax, p.y + item.height, f.yMax));
+        }
 
-            var props = new GameObject("Furniture").transform;
-            props.SetParent(root, false);
-            // Living area facing the south view.
-            HeroTowerBuilder.PlaceProp(Prop.Sofa, new Vector3(409f, y, 305.2f), 180f, props);
-            HeroTowerBuilder.PlaceProp(Prop.CoffeeTable, new Vector3(409f, y, 303.4f), 0f, props);
-            HeroTowerBuilder.PlaceProp(Prop.LoungeChair, new Vector3(421f, y, 303f), 200f, props);
-            HeroTowerBuilder.PlaceProp(Prop.LoungeChair, new Vector3(423f, y, 305f), 240f, props);
-            // Sunset lounge facing west.
-            HeroTowerBuilder.PlaceProp(Prop.Sofa, new Vector3(409.3f, y, 312f), -90f, props);
-            HeroTowerBuilder.PlaceProp(Prop.CoffeeTable, new Vector3(407.5f, y, 312f), 90f, props);
-            // Bar stools.
-            for (int i = 0; i < 5; i++)
-                HeroTowerBuilder.PlaceProp(Prop.BarStool, new Vector3(410f + i * 2.5f, y, 315.4f), 0f, props);
-            // Plants inside and on the terrace.
-            foreach (var (px, pz) in new[] { (405.8f, 300.8f), (424.2f, 300.8f), (405.8f, 319.2f), (424.2f, 319.2f), (418.4f, 308.4f) })
-                HeroTowerBuilder.PlaceProp(Prop.PottedPlant, new Vector3(px, y, pz), px * 7f, props);
-            foreach (var (px, pz, yaw) in new[] { (409.5f, 297.6f, 0f), (420.5f, 297.6f, 0f), (402.6f, 304f, 90f), (402.6f, 316f, 90f), (427.4f, 304f, 90f), (427.4f, 316f, 90f) })
-                HeroTowerBuilder.PlaceProp(Prop.Planter, new Vector3(px, y, pz), yaw, props);
-            HeroTowerBuilder.PlaceProp(Prop.LoungeChair, new Vector3(413f, y, 297.8f), 180f, props);
-            HeroTowerBuilder.PlaceProp(Prop.LoungeChair, new Vector3(417f, y, 297.8f), 180f, props);
-            HeroTowerBuilder.PlaceProp(Prop.LoungeChair, new Vector3(402.8f, y, 310f), -90f, props);
-
-            var lights = new GameObject("Lights").transform;
-            lights.SetParent(root, false);
-            foreach (var (lx, lz) in new[] { (409f, 304f), (421f, 304f), (409f, 314f), (421f, 314f) })
-                HeroTowerBuilder.PointLight(lights, new Vector3(lx, top - 0.6f, lz), 9f, 2.2f);
-
-            BuildParty(root, y);
-
-            HeroTowerBuilder.Probe(root, "PenthouseProbe", new Vector3(r.center.x, y + 2.7f, r.center.y), new Vector3(r.width, top - y, r.height));
-            HeroTowerBuilder.Zone(root, "PenthouseZone", Area.Penthouse, 5, new Vector3(r.xMin, y, r.yMin), new Vector3(r.xMax, top, r.yMax));
-            HeroTowerBuilder.Zone(root, "TerraceZone", Area.Terrace, 3, new Vector3(t.xMin, y, t.yMin), new Vector3(t.xMax, y + 6f, t.yMax));
+        /// <summary>Flames and a flickering warm light over the stone fire pit in the south-east corner.</summary>
+        static void BuildFire(Transform root, float floor)
+        {
+            var go = new GameObject("FireBowl");
+            go.transform.SetParent(root, false);
+            var at = PenthousePlan.FireBowl;
+            go.transform.position = new Vector3(at.x, floor + at.y, at.z);
+            var light = HeroTowerBuilder.PointLight(go.transform, go.transform.position + Vector3.up * 0.6f, PenthousePlan.FireLight.range, PenthousePlan.FireLight.intensity);
+            light.color = new Color(1f, 0.6f, 0.3f);
+            var fire = go.AddComponent<FireBowl>();
+            SerializedTools.Set(fire, "flameMaterial", FireworksBuilder.GlowMaterial());
+            SerializedTools.Set(fire, "fireLight", light);
+            SerializedTools.Set(fire, "baseIntensity", PenthousePlan.FireLight.intensity);
         }
 
         /// <summary>
@@ -116,13 +190,7 @@ namespace NycGame.EditorTools
             if (prefabs.Length == 0) Debug.LogError($"[NYC] No party guest prefabs in {GuestFolder}");
             else
             {
-                // (x, z, yaw): two groups at the west rail either side of the player's spot, two at the bar.
-                var spots = new[]
-                {
-                    (402.4f, 300.6f, -70f), (403.6f, 299.4f, -40f), (404.2f, 301.4f, -100f),
-                    (402.6f, 314.2f, -110f), (403.9f, 315.6f, -150f), (402.5f, 316.4f, -80f),
-                    (411.2f, 314.4f, 20f), (413.0f, 314.2f, -20f),
-                };
+                var spots = PenthousePlan.GuestSpots;
                 for (int i = 0; i < spots.Length; i++)
                 {
                     var (gx, gz, yaw) = spots[i];
@@ -133,14 +201,8 @@ namespace NycGame.EditorTools
                 }
             }
             party.guests = guests.ToArray();
-
-            // Gift spots: bouquet on the bar, pizza on the sunset-lounge table, bottle by the stools.
-            party.giftSpots = new[]
-            {
-                GiftSpot(Gift.Flowers, partyGo.transform, new Vector3(416.5f, y + 1.1f, 316.65f), 20f),
-                GiftSpot(Gift.Pizza, partyGo.transform, new Vector3(407.5f, y + 0.4f, 312f), 12f),
-                GiftSpot(Gift.Wine, partyGo.transform, new Vector3(411.6f, y + 1.1f, 316.6f), 0f),
-            };
+            party.giftSpots = PenthousePlan.GiftSpots
+                .Select(s => GiftSpot(s.gift, partyGo.transform, new Vector3(s.position.x, y + s.position.y, s.position.z), s.yaw)).ToArray();
         }
 
         const string GuestFolder = PartyGuestBuilder.Folder;

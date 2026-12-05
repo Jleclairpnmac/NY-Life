@@ -290,12 +290,12 @@ namespace NycGame.EditorTools
             var t = L.TierRect;
             var r = L.PenthouseRect;
 
-            // Terrace pavers around the room; parquet inside.
+            // Terrace pavers around the room; walnut parquet inside.
             Horizontal(mm, Mat.Curb, t.xMin, t.yMin, t.xMax, r.yMin, y, true, 1.5f);
             Horizontal(mm, Mat.Curb, t.xMin, r.yMax, t.xMax, t.yMax, y, true, 1.5f);
             Horizontal(mm, Mat.Curb, t.xMin, r.yMin, r.xMin, r.yMax, y, true, 1.5f);
             Horizontal(mm, Mat.Curb, r.xMax, r.yMin, t.xMax, r.yMax, y, true, 1.5f);
-            Horizontal(mm, Mat.Parquet, r.xMin, r.yMin, r.xMax, r.yMax, y, true, 2f);
+            Horizontal(mm, Mat.WalnutParquet, r.xMin, r.yMin, r.xMax, r.yMax, y, true, 2f);
             Col(new Vector3(t.xMin, y - 0.5f, t.yMin), new Vector3(t.xMax, y, t.yMax));
 
             // Ceiling and roof slab with an overhang.
@@ -315,15 +315,15 @@ namespace NycGame.EditorTools
             GlassWallX(mm, r.yMin, r.yMax, g0, g1, r.xMin, new[] { (308.5f, 311.5f) });
             GlassWallX(mm, r.yMin, r.yMax, g0, g1, r.xMax, new[] { (308.5f, 311.5f) });
 
-            // Elevator core.
+            // Elevator core: black marble front, walnut panelling on the other faces, brass trim.
             float cx = L.Center.x, half = L.DoorWidth / 2f, doorTop = y + L.DoorHeight;
             float c0 = cx - 1.8f, c1 = cx + 1.8f;
-            WallZOpenings(mm, Mat.MarbleDark, c0, c1, y, g1, BackWallZ, true, new List<(float, float, float)> { (cx - half, cx + half, L.DoorHeight) }, 2f);
-            WallX(mm, Mat.MarbleDark, BackWallZ, CoreBackZ, y, g1, c0, false, 2f);
-            WallX(mm, Mat.MarbleDark, BackWallZ, CoreBackZ, y, g1, c1, true, 2f);
-            WallZ(mm, Mat.MarbleDark, c0, c1, y, g1, CoreBackZ, false, 2f);
-            Frame(mm, Mat.Gold, cx - half, cx + half, y, doorTop, BackWallZ, BackWallZ + WallThick);
-            mm.BoxMinMax(Mat.Gold, new Vector3(c0 - 0.03f, y + 2.9f, BackWallZ - 0.03f), new Vector3(c1 + 0.03f, y + 2.96f, CoreBackZ + 0.03f), 1f);
+            WallZOpenings(mm, Mat.MarbleBlack, c0, c1, y, g1, BackWallZ, true, new List<(float, float, float)> { (cx - half, cx + half, L.DoorHeight) }, 1f);
+            WallX(mm, Mat.WalnutPanel, BackWallZ, CoreBackZ, y, g1, c0, false, 1f);
+            WallX(mm, Mat.WalnutPanel, BackWallZ, CoreBackZ, y, g1, c1, true, 1f);
+            WallZ(mm, Mat.WalnutPanel, c0, c1, y, g1, CoreBackZ, false, 1f);
+            Frame(mm, Mat.Brass, cx - half, cx + half, y, doorTop, BackWallZ, BackWallZ + WallThick);
+            mm.BoxMinMax(Mat.Brass, new Vector3(c0 - 0.03f, y + 2.9f, BackWallZ - 0.03f), new Vector3(c1 + 0.03f, y + 2.96f, CoreBackZ + 0.03f), 1f);
             Col(new Vector3(c0, y, BackWallZ), new Vector3(cx - half, g1, BackWallZ + WallThick));
             Col(new Vector3(cx + half, y, BackWallZ), new Vector3(c1, g1, BackWallZ + WallThick));
             Col(new Vector3(cx - half, doorTop, BackWallZ), new Vector3(cx + half, g1, BackWallZ + WallThick));
