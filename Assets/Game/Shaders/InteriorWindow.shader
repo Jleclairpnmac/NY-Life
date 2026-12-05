@@ -2,6 +2,7 @@ Shader "NycGame/InteriorWindow"
 {
     // One material for every window. UV0 spans the glass 0–1; UV2 = (room 0–15, lit 0 off / 1 warm / 2 cool,
     // blind 0–1, room depth in metres). The room is ray-cast as a box behind the glass (interior mapping).
+    // At night (NycNight.hlsl globals) more windows switch on, picked by a hash of the window's centre.
     Properties
     {
         _Rooms ("Room Atlas", 2D) = "grey" {}
@@ -38,6 +39,7 @@ Shader "NycGame/InteriorWindow"
             #pragma multi_compile_fog
             #pragma multi_compile _ _INTERIOR_OFF
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "NycNight.hlsl"
 
             struct Attributes
             {
@@ -120,10 +122,23 @@ Shader "NycGame/InteriorWindow"
                 return color;
             }
 
+            // World-space centre of this window quad, the same for every pixel on it: UV0 is affine over
+            // the glass rectangle, so screen derivatives give the metres per UV unit along each axis.
+            float3 WindowCenter(float3 positionWS, float2 uv)
+            {
+                float3 dpx = ddx(positionWS), dpy = ddy(positionWS);
+                float2 dux = ddx(uv), duy = ddy(uv);
+                float det = dux.x * duy.y - dux.y * duy.x;
+                det = abs(det) < 1e-10 ? (det < 0 ? -1e-10 : 1e-10) : det;
+                float3 pu = (dpx * duy.y - dpy * dux.y) / det;
+                float3 pv = (dpy * dux.x - dpx * duy.x) / det;
+                return positionWS - pu * (uv.x - 0.5) - pv * (uv.y - 0.5);
+            }
+
             half4 frag(Varyings input) : SV_Target
             {
                 int room = (int)round(input.data.x);
-                int lit = (int)round(input.data.y);
+                int built = (int)round(input.data.y);
                 float blind = input.data.z;
                 float depthM = input.data.w > 0 ? input.data.w : 3.5;
 
@@ -133,12 +148,23 @@ Shader "NycGame/InteriorWindow"
                 float3 V = GetWorldSpaceNormalizeViewDir(input.positionWS);
                 float3 viewTS = float3(dot(-V, T), dot(-V, B), dot(-V, N));
 
+                // Night: windows are at least 1.4 m apart, so a 1 m grid gives each its own hash. The odd
+                // offset keeps centres laid out on round numbers away from the grid's rounding edges.
+                float3 center = WindowCenter(input.positionWS, input.uv);
+                float3 cell = round(center + float3(0.2371, 0.4129, 0.3317));
+                float pick = NycHash(cell + room * 0.37);
+                float2 ignite = NycIgnite(center, NycHash(cell.zxy + 17.0));
+                float share = ignite.x > 0 ? _NycLit.w : _NycLit.z;
+                int lit = built > 0 ? built : (pick < share ? (frac(pick * 7.13) < 0.65 ? 1 : 2) : 0);
+                half glow = ignite.x > 0 ? ignite.y * (1.0 + _NycLit.y) : 1.0 - _NycLit.x;
+
                 half3 tint = lit == 2 ? half3(0.6, 0.7, 0.85) : PaletteColor(room, 3);
-                half3 light = lit > 0 ? tint * _LitStrength : SampleSH(N) * 0.2 + 0.015;
+                half3 litLight = tint * (_LitStrength * glow);
+                half3 light = lit > 0 ? litLight : SampleSH(N) * 0.2 + 0.015;
 
                 half3 inside;
                 #if defined(_INTERIOR_OFF)
-                    inside = lit > 0 ? tint * _LitStrength * 0.7 : half3(0.04, 0.05, 0.06);
+                    inside = lit > 0 ? litLight * 0.7 : half3(0.04, 0.05, 0.06);
                 #else
                     float hitDepth;
                     inside = Interior(input, room, depthM, viewTS, hitDepth) * light;
@@ -147,7 +173,7 @@ Shader "NycGame/InteriorWindow"
                 if (input.uv.y > 1 - blind)
                 {
                     half slat = frac(input.uv.y * 24) < 0.2 ? 0.8 : 1.0;
-                    inside = half3(0.86, 0.82, 0.74) * slat * (lit > 0 ? tint * _LitStrength * 0.8 : SampleSH(N) * 0.6 + 0.05);
+                    inside = half3(0.86, 0.82, 0.74) * slat * (lit > 0 ? litLight * 0.8 : SampleSH(N) * 0.6 + 0.05);
                 }
 
                 // Painted sash frame and meeting rail.
