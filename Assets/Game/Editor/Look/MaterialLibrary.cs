@@ -312,9 +312,30 @@ namespace NycGame.EditorTools
         }
 
         /// <summary>Lets URP's own inspector logic set keywords, blend state and render queue.</summary>
+        /// <summary>
+        /// Sets URP keywords. URP keeps _EMISSION only for materials flagged realtime or baked emissive
+        /// (it recomputes this on every import), and a new material is flagged EmissiveIsBlack, so glowing
+        /// materials are flagged realtime emissive first. The project bakes no GI, so the flag costs nothing.
+        /// </summary>
         public static void Finish(Material m)
         {
+            bool glows = (m.HasProperty("_EmissionColor") && m.GetColor("_EmissionColor").maxColorComponent > 0f)
+                || (m.HasProperty("_EmissionMap") && m.GetTexture("_EmissionMap") != null);
+            if (glows) m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
             BaseShaderGUI.SetMaterialKeywords(m, LitGUI.SetMaterialKeywords);
+        }
+
+        /// <summary>Re-applies <see cref="Finish"/> to every generated Lit material in place, keeping asset GUIDs.</summary>
+        public static void RefinishAll()
+        {
+            foreach (Mat id in System.Enum.GetValues(typeof(Mat)))
+            {
+                var m = Get(id);
+                if (m.shader.name != "Universal Render Pipeline/Lit") continue;
+                Finish(m);
+                EditorUtility.SetDirty(m);
+            }
+            AssetDatabase.SaveAssets();
         }
     }
 }
