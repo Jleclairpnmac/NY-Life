@@ -44,7 +44,7 @@ namespace NycGame.Settings
         float sensitivity = 1f;
         bool invertY;
         float volume = 0.8f;
-        int quality = 1;
+        int quality = Application.isMobilePlatform ? 0 : 1;   // phones start on Low; a saved choice wins
 
         public event Action Changed;
 

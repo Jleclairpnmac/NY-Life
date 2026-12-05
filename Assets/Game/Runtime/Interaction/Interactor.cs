@@ -20,7 +20,7 @@ namespace NycGame.Interaction
         {
             current = Enabled ? FindNearest() : null;
             GameUI.Instance?.SetPrompt(current != null ? current.Prompt : null);
-            if (current != null && GameInput.Interact != null && GameInput.Interact.WasPressedThisFrame())
+            if (current != null && GameInput.InteractPressed())
                 current.Interact();
         }
 

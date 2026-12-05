@@ -157,7 +157,7 @@ namespace NycGame.Fx
         List<ShowEvent> overlay;
         int overlayIndex;
         float overlayClock;
-        Vector3 overlayCenter, overlayRight, overlayForward;
+        Vector3 overlayCenter, overlayRight, overlayForward, overlayEye;
         ParticleSystem.EmitParams emit;
         System.Random rng;
 
@@ -254,6 +254,7 @@ namespace NycGame.Fx
             overlayForward = forward.sqrMagnitude > 1f ? forward.normalized : Vector3.forward;
             overlayRight = Vector3.Cross(Vector3.up, overlayForward);
             overlayCenter = eye + overlayForward * DesignDistance;
+            overlayEye = eye;
             overlay = GrandOpening();
             overlayIndex = 0;
             overlayClock = 0f;
@@ -890,7 +891,9 @@ namespace NycGame.Fx
         /// <summary>The message pops out from the shell into its letters and holds; <see cref="SparkleDown"/> follows.</summary>
         void TextBurst(int message, Vector3 at, float scale, Vector3 ear)
         {
-            var right = overlayRight.sqrMagnitude > 0.5f ? overlayRight : Vector3.Cross(Vector3.up, at - ViewerPosition());
+            bool framed = overlayRight.sqrMagnitude > 0.5f;
+            var right = framed ? overlayRight : Vector3.Cross(Vector3.up, at - ViewerPosition());
+            if (message == 0) NycGame.Look.NightSky.Instance?.ShootBehind(framed ? overlayEye : ViewerPosition(), at, 0.15f);
             right = right.sqrMagnitude > 1e-4f ? right.normalized : Vector3.right;
             float pitch = LetterPitch * scale, drag = LayerDrag[(int)Layer.Letter];
             foreach (var dot in MessageDots[message])

@@ -94,6 +94,7 @@ namespace NycGame.Look
         static readonly int OriginId = Shader.PropertyToID("_NycIgniteOrigin");
         static readonly int RadiusId = Shader.PropertyToID("_NycIgniteRadius");
         static readonly int EdgeId = Shader.PropertyToID("_NycIgniteEdge");
+        static readonly int StarLevelId = Shader.PropertyToID("_NycStarLevel");
 
         float day, appliedDay = -1f;
         bool started, igniteFinished;
@@ -170,6 +171,9 @@ namespace NycGame.Look
 
         /// <summary>Ripple radius in metres at <paramref name="progress"/>: slow at first, then racing to the horizon.</summary>
         public static float IgniteRadius(float progress, float maxRadius) => Mathf.Lerp(4f, maxRadius, Mathf.Pow(Mathf.Clamp01(progress), 1.5f));
+
+        /// <summary>How much of the starry sky shows: none until the afterglow fades, all of it at night.</summary>
+        public static float StarLevel(float day) => Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.7f, 0.84f, day));
 
         /// <summary>Ripple radius while dousing: the ignition curve played backwards.</summary>
         public static float DouseRadius(float progress, float maxRadius) => IgniteRadius(1f - Mathf.Clamp01(progress), maxRadius);
@@ -300,6 +304,7 @@ namespace NycGame.Look
             bands = new EmissionBands(facadeEmitters, lightEmitters, lampEmitters);
             bands.Bind(gameObject.scene, Ignited ? igniteOrigin : defaultOrigin, rippleRadius);
             SceneManager.sceneLoaded += OnSceneLoaded;
+            if (GetComponent<NightSky>() == null) gameObject.AddComponent<NightSky>();
             started = true;
             Apply();
         }
@@ -439,6 +444,7 @@ namespace NycGame.Look
             Shader.SetGlobalVector(OriginId, Ignited ? igniteOrigin : defaultOrigin);
             Shader.SetGlobalFloat(RadiusId, radius);
             Shader.SetGlobalFloat(EdgeId, edge);
+            Shader.SetGlobalFloat(StarLevelId, StarLevel(day));
             Shader.SetGlobalVector(LitId, new Vector4(s.windowDim, s.windowBoost, s.windowShareBefore, s.windowShareAfter));
             Shader.SetGlobalVector(GlowId, new Vector4(s.lampLevel, s.carLevel, s.lampLevel, 0f));
             CarLevel = Ignited ? Mathf.Max(s.carLevel, 1f - douse) : s.carLevel;
@@ -465,6 +471,7 @@ namespace NycGame.Look
             Shader.SetGlobalVector(OriginId, Vector4.zero);
             Shader.SetGlobalFloat(RadiusId, 0f);
             Shader.SetGlobalFloat(EdgeId, 0f);
+            Shader.SetGlobalFloat(StarLevelId, 0f);
         }
     }
 }

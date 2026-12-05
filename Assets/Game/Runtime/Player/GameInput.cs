@@ -4,12 +4,57 @@ using UnityEngine.InputSystem;
 namespace NycGame.Player
 {
     /// <summary>
-    /// Input actions built in code. Touch controls can later add bindings or drive these actions
-    /// without changing any consumer.
+    /// Input actions built in code, plus the on-screen touch controls (NycGame.UI.TouchControls), which feed the
+    /// touch fields below. Consumers read the combined values (<see cref="MoveVector"/>, <see cref="JumpPressed"/>, ...).
     /// </summary>
     public static class GameInput
     {
         static InputActionMap map;
+
+        /// <summary>Forces touch controls on (for testing touch in the editor).</summary>
+        public static bool ForceTouch;
+
+        /// <summary>True on phones and tablets: on-screen controls instead of a locked mouse.</summary>
+        public static bool TouchActive => ForceTouch || Application.isMobilePlatform;
+
+        /// <summary>The on-screen stick, -1..1 on each axis.</summary>
+        public static Vector2 TouchMove;
+        /// <summary>The on-screen run toggle.</summary>
+        public static bool TouchSprint;
+
+        static Vector2 touchLook;
+        static int jumpTap = -10, interactTap = -10, pauseTap = -10;
+
+        /// <summary>Adds a look drag, in mouse-pixel equivalents.</summary>
+        public static void AddTouchLook(Vector2 delta) => touchLook += delta;
+
+        public static void TapJump() => jumpTap = Time.frameCount;
+        public static void TapInteract() => interactTap = Time.frameCount;
+        public static void TapPause() => pauseTap = Time.frameCount;
+
+        public static Vector2 MoveVector => Vector2.ClampMagnitude((Move != null ? Move.ReadValue<Vector2>() : Vector2.zero) + TouchMove, 1f);
+
+        public static bool SprintHeld => TouchSprint || (Sprint != null && Sprint.IsPressed());
+
+        /// <summary>The look delta since the last call, mouse and touch together. Read once per frame.</summary>
+        public static Vector2 ConsumeLook()
+        {
+            var delta = (Look != null ? Look.ReadValue<Vector2>() : Vector2.zero) + touchLook;
+            touchLook = Vector2.zero;
+            return delta;
+        }
+
+        public static bool JumpPressed() => (Jump != null && Jump.WasPressedThisFrame()) || TakeTap(ref jumpTap);
+        public static bool InteractPressed() => (Interact != null && Interact.WasPressedThisFrame()) || TakeTap(ref interactTap);
+        public static bool PausePressed() => (Pause != null && Pause.WasPressedThisFrame()) || TakeTap(ref pauseTap);
+
+        // UI events may run before or after the reader in a frame, so a tap counts this frame or the next, once.
+        static bool TakeTap(ref int frame)
+        {
+            if (Time.frameCount - frame > 1) return false;
+            frame = -10;
+            return true;
+        }
 
         public static InputAction Move { get; private set; }
         public static InputAction Look { get; private set; }
@@ -65,6 +110,9 @@ namespace NycGame.Player
         {
             map?.Dispose();
             map = null;
+            TouchMove = touchLook = Vector2.zero;
+            TouchSprint = ForceTouch = false;
+            jumpTap = interactTap = pauseTap = -10;
         }
     }
 }

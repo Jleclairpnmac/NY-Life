@@ -40,6 +40,110 @@ Shader "NycGame/SkyCycle"
             float4 _SunDir;
             float _Sink;
 
+            // Night sky globals from NycGame.Look.DayCycle (_NycStarLevel) and NycGame.Look.NightSky (the rest).
+            float _NycStarLevel;
+            float4 _NycConstStars[40];   // xyz direction, w brightness
+            float4 _NycConstLines[64];   // pairs of end directions
+            float4 _NycConstCounts;      // x stars, y lines
+            float4 _NycMeteors[12];      // per meteor: (from, brightness), (to, progress), (tail, -, -, -)
+
+            float Hash13(float3 p)
+            {
+                p = frac(p * 0.1031);
+                p += dot(p, p.zyx + 31.32);
+                return frac((p.x + p.y) * p.z);
+            }
+
+            float3 Hash33(float3 p)
+            {
+                p = frac(p * float3(0.1031, 0.1030, 0.0973));
+                p += dot(p, p.yxz + 33.33);
+                return frac((p.xxy + p.yxx) * p.zyx);
+            }
+
+            // A point light of angular radius `size`, widened to at least a pixel with its energy kept, so it neither
+            // vanishes nor sparkles as the view moves.
+            float Spot(float d, float size, float pixel)
+            {
+                float r = max(size, pixel);
+                return exp(-d * d / (r * r)) * (size * size) / (r * r);
+            }
+
+            // Procedural stars: some cells of a grid wrapped over the sphere hold one star, kept inside its cell.
+            half3 StarLayer(float3 w, float cells, float chance, float size, float pixel, float bright)
+            {
+                float3 cell = floor(w * cells);
+                float h = Hash13(cell);
+                if (h >= chance) return 0;
+                float3 dir = normalize(cell + 0.25 + 0.5 * Hash33(cell + 17.0));
+                if (any(floor(dir * cells) != cell)) return 0;
+                float rnd = h / chance;
+                float twinkle = 0.7 + 0.3 * sin(_Time.y * (1.3 + 4.0 * rnd) + rnd * 40.0);
+                half3 tint = lerp(half3(0.72, 0.83, 1.0), half3(1.0, 0.86, 0.68), frac(rnd * 7.31));
+                return tint * Spot(length(w - dir), size, pixel) * (0.3 + pow(rnd, 4.0) * bright) * twinkle;
+            }
+
+            half3 NightSky(float3 w, float h)
+            {
+                float pixel = length(fwidth(w));
+                half3 col = 0;
+                float above = smoothstep(0.02, 0.22, h);
+                if (above > 0)
+                {
+                    col += StarLayer(w, 95.0, 0.05, 0.0011, pixel, 2.0);
+                    col += StarLayer(w, 37.0, 0.05, 0.0016, pixel, 5.0);
+
+                    int starCount = (int)_NycConstCounts.x, lineCount = (int)_NycConstCounts.y;
+                    for (int i = 0; i < 40; i++)
+                    {
+                        if (i >= starCount) break;
+                        float4 s = _NycConstStars[i];
+                        float d = length(w - s.xyz);
+                        float twinkle = 0.85 + 0.15 * sin(_Time.y * 2.7 + i * 1.7);
+                        col += half3(1.0, 0.95, 0.86) * s.w * twinkle * (Spot(d, 0.0019, pixel) * 6.0 + exp(-d * d * 1.2e5) * 0.25);
+                    }
+                    for (int j = 0; j < 32; j++)
+                    {
+                        if (j >= lineCount) break;
+                        float3 a = _NycConstLines[j * 2].xyz, b = _NycConstLines[j * 2 + 1].xyz;
+                        float3 n = normalize(cross(a, b));
+                        if (dot(cross(a, w), n) <= 0 || dot(cross(w, b), n) <= 0) continue;
+                        float perp = dot(w, n), width = pixel * 0.8;
+                        float gap = smoothstep(0.006, 0.013, min(length(w - a), length(w - b)));
+                        col += half3(0.45, 0.62, 1.0) * 0.07 * exp(-perp * perp / (width * width)) * gap;
+                    }
+                    col *= above;
+                }
+
+                for (int m = 0; m < 4; m++)
+                {
+                    float4 from = _NycMeteors[m * 3], to = _NycMeteors[m * 3 + 1];
+                    if (from.w <= 0) continue;
+                    float tail = _NycMeteors[m * 3 + 2].x, p = to.w;
+                    float total = max(acos(clamp(dot(from.xyz, to.xyz), -1.0, 1.0)), 1e-3);
+                    float3 n = normalize(cross(from.xyz, to.xyz));
+                    float3 t = cross(n, from.xyz);
+                    float s = atan2(dot(w, t), dot(w, from.xyz)) / total;
+                    float head = min(p, 1.0), behind = head - s;
+                    float fade = saturate((1.0 + tail - p) / tail) * saturate(p * 6.0);
+                    float perp = dot(w, n);
+                    half3 meteor = 0;
+                    if (behind >= 0 && behind <= tail)
+                    {
+                        float along = 1.0 - behind / tail;
+                        float width = max(pixel * 0.7, 0.0011 * from.w) * (0.35 + 0.65 * along);
+                        meteor += half3(1.0, 0.9, 0.72) * along * along * exp(-perp * perp / (width * width)) * 1.8;
+                    }
+                    if (p < 1.0)
+                    {
+                        float3 at = from.xyz * cos(head * total) + t * sin(head * total);
+                        meteor += half3(1.0, 0.97, 0.9) * Spot(length(w - at), 0.0018 * from.w, pixel) * 5.0;
+                    }
+                    col += meteor * from.w * fade * smoothstep(-0.02, 0.06, h);
+                }
+                return col * _NycStarLevel;
+            }
+
             struct Attributes { float4 positionOS : POSITION; };
             struct Varyings
             {
@@ -97,7 +201,8 @@ Shader "NycGame/SkyCycle"
                 float2 flat = w.xz / max(length(w.xz), 1e-4);
                 half toSun = saturate(dot(flat, _SunDir.xz) * 0.5 + 0.5);
                 half3 glow = _Glow.rgb * pow(toSun, 5.0) * exp2(-abs(h) * 9.0);
-                return half4(color + gradient + glow, 1);
+                half3 night = _NycStarLevel > 0 ? NightSky(w, h) : 0;
+                return half4(color + gradient + glow + night, 1);
             }
             ENDHLSL
         }

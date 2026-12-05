@@ -54,10 +54,11 @@ namespace NycGame.Player
 
         void Look(bool canControl)
         {
+            Vector2 look = GameInput.ConsumeLook();
             if (canControl)
             {
                 var settings = GameServices.Settings;
-                Vector2 delta = GameInput.Look.ReadValue<Vector2>() * (lookDegreesPerPixel * settings.MouseSensitivity);
+                Vector2 delta = look * (lookDegreesPerPixel * settings.MouseSensitivity);
                 yaw += delta.x;
                 pitch += settings.InvertY ? delta.y : -delta.y;
                 pitch = Mathf.Clamp(pitch, minPitch, maxPitch);
@@ -67,8 +68,8 @@ namespace NycGame.Player
 
         void Move(bool canControl)
         {
-            Vector2 input = canControl ? Vector2.ClampMagnitude(GameInput.Move.ReadValue<Vector2>(), 1f) : Vector2.zero;
-            bool running = canControl && GameInput.Sprint.IsPressed();
+            Vector2 input = canControl ? GameInput.MoveVector : Vector2.zero;
+            bool running = canControl && GameInput.SprintHeld;
             float targetSpeed = (running ? runSpeed : walkSpeed) * input.magnitude;
 
             Vector3 desired = Vector3.zero;
@@ -83,7 +84,7 @@ namespace NycGame.Player
 
             IsGrounded = controller.isGrounded;
             if (IsGrounded && verticalVelocity < 0f) verticalVelocity = -2f;
-            if (IsGrounded && canControl && GameInput.Jump.WasPressedThisFrame())
+            if (IsGrounded && canControl && GameInput.JumpPressed())
                 verticalVelocity = Mathf.Sqrt(jumpHeight * -2f * gravity);
             verticalVelocity += gravity * Time.deltaTime;
 

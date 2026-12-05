@@ -69,6 +69,7 @@ namespace NycGame.UI
             _ = GameServices.Settings;
             GameInput.EnsureEnabled();
             Build();
+            if (GameInput.TouchActive) TouchControls.Create(transform);
             SetMode(Mode.ClickToPlay);
         }
 
@@ -87,11 +88,12 @@ namespace NycGame.UI
             {
                 case Mode.Playing:
                     if (cardOpen) break;
-                    if (GameInput.Pause.WasPressedThisFrame() || Cursor.lockState != CursorLockMode.Locked)
+                    // Touch has no pointer lock to lose; leaving it only pauses with a mouse.
+                    if (GameInput.PausePressed() || (!GameInput.TouchActive && Cursor.lockState != CursorLockMode.Locked))
                         SetMode(Mode.Paused);
                     break;
                 case Mode.Paused:
-                    if (GameInput.Pause.WasPressedThisFrame()) SetMode(Mode.Playing);
+                    if (GameInput.PausePressed()) SetMode(Mode.Playing);
                     break;
             }
         }
@@ -101,8 +103,10 @@ namespace NycGame.UI
             bool began = mode == Mode.ClickToPlay && next == Mode.Playing;
             mode = next;
             bool playing = next == Mode.Playing;
-            Cursor.lockState = playing ? CursorLockMode.Locked : CursorLockMode.None;
-            Cursor.visible = !playing;
+            bool touch = GameInput.TouchActive;
+            Cursor.lockState = playing && !touch ? CursorLockMode.Locked : CursorLockMode.None;
+            Cursor.visible = !playing || touch;
+            if (began && touch && !Application.isEditor) Screen.fullScreen = true;
             if (began) StartCoroutine(FadeOutTitle());
             else
             {
@@ -136,7 +140,7 @@ namespace NycGame.UI
         {
             bool show = !string.IsNullOrEmpty(prompt) && IsPlaying;
             promptBox.SetActive(show);
-            if (show) promptText.text = $"<color=#DDB061><b>E</b></color>   {prompt}";
+            if (show) promptText.text = $"<color=#DDB061><b>{(GameInput.TouchActive ? "TAP" : "E")}</b></color>   {prompt}";
         }
 
         public void ShowFloor(int floor, bool goingUp)
@@ -310,7 +314,7 @@ namespace NycGame.UI
         {
             endCard.SetActive(false);
             cardOpen = false;
-            if (mode == Mode.Playing)
+            if (mode == Mode.Playing && !GameInput.TouchActive)
             {
                 Cursor.lockState = CursorLockMode.Locked;
                 Cursor.visible = false;
@@ -340,6 +344,12 @@ namespace NycGame.UI
 
             promptBox = Box("Prompt", new Vector2(0.5f, 0f), new Vector2(0f, 120f), new Vector2(520f, 64f), Panel);
             promptText = Label(promptBox.transform, "", 30, TextAlignmentOptions.Center);
+            if (GameInput.TouchActive)
+            {
+                var tap = promptBox.AddComponent<Button>();
+                tap.transition = Selectable.Transition.None;
+                tap.onClick.AddListener(GameInput.TapInteract);
+            }
 
             // Top left, mirroring the clock: the top centre belongs to Mara's texts, which can arrive mid-ride.
             floorBox = Box("Floor", new Vector2(0f, 1f), new Vector2(150f, -74f), new Vector2(220f, 80f), Panel);
@@ -457,12 +467,15 @@ namespace NycGame.UI
             title.fontStyle = FontStyles.Bold;
             Place(title.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 150f), new Vector2(1500f, 170f));
             Box("Rule", new Vector2(0.5f, 0.5f), new Vector2(0f, 62f), new Vector2(120f, 4f), Accent, clickOverlay.transform);
-            var sub = Label(clickOverlay.transform, "Click to begin", 40, TextAlignmentOptions.Center);
+            bool touch = GameInput.TouchActive;
+            var sub = Label(clickOverlay.transform, touch ? "Tap to begin" : "Click to begin", 40, TextAlignmentOptions.Center);
             sub.color = Accent;
             Place(sub.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 10f), new Vector2(900f, 60f));
             var help = Label(clickOverlay.transform,
-                "WASD  move     Mouse  look     Shift  run     Space  jump     E  interact     Wheel  zoom     Esc  pause",
-                22, TextAlignmentOptions.Center);
+                touch
+                    ? "Left thumb  move     Drag right side  look     RUN  toggle run     JUMP  jump     Tap a prompt  interact"
+                    : "WASD  move     Mouse  look     Shift  run     Space  jump     E  interact     Wheel  zoom     Esc  pause",
+                touch ? 30 : 22, TextAlignmentOptions.Center);
             help.color = new Color(1f, 1f, 1f, 0.7f);
             Place(help.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 60f), new Vector2(1600f, 40f));
 
@@ -482,7 +495,7 @@ namespace NycGame.UI
             Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -70f), new Vector2(560f, 80f));
 
             var settings = GameServices.Settings;
-            sensitivitySlider = SliderRow(panel.transform, "Mouse sensitivity", -170f, 0.1f, 5f, v => settings.MouseSensitivity = v);
+            sensitivitySlider = SliderRow(panel.transform, GameInput.TouchActive ? "Look sensitivity" : "Mouse sensitivity", -170f, 0.1f, 5f, v => settings.MouseSensitivity = v);
             volumeSlider = SliderRow(panel.transform, "Volume", -250f, 0f, 1f, v => settings.Volume = v);
             invertToggle = ToggleRow(panel.transform, "Invert mouse Y", -330f, v => settings.InvertY = v);
 
