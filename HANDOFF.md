@@ -1,7 +1,11 @@
 # Handoff: NY Life (Unity WebGL NYC game)
 
 Everything needed to pick this project up on a fresh computer with only this GitHub repo.
-Last updated: 3 December 2026.
+Last updated: 5 December 2026.
+
+> **Where things stand right now:** the Luxury City project is under way, Phase 0 (night-lighting fixes
+> and realistic pencil towers) on branch `luxury-phase-0`. See section 2, item 6, for exactly what is
+> done and the next step.
 
 - Repo: https://github.com/Jleclairpnmac/NY-Life (branch `main`)
 - Playable web build: GitHub Pages serves the `docs/` folder of `main`
@@ -63,8 +67,30 @@ Four design specs live in `docs/superpowers/specs/`, and the first three have im
      the city, so the shells rise from the horizon behind the skyline.
      The end card waits for the show to finish. Fireworks repeat every 90 s at night while up high.
    - Running late sets the sun wherever the player is; the fireworks still play on the terrace.
+5. **All-night fireworks** (`2026-12-03/04` specs and plans), done and on `main`: the finale is now a
+   4-minute show in a 360° ring around the Meridian, then a toast summary, then a 60 s sunrise while the
+   city's windows switch off in a reverse ripple (`EmissionBands` / `DayCycle.Douse`). The player can keep
+   playing afterwards, and the pause menu has **Play again**. Distant windows at night are sparse
+   "specks" (`FarFacade.shader`) so the far skyline looks realistic.
+6. **Luxury City** (`docs/superpowers/specs/2026-12-04-luxury-city-design.md`), in progress. Art Deco
+   glamour throughout, hybrid sourcing (code-built plus CC0 models), 30 MB extra web budget
+   (`totalSizeBytes` at most 141,806,847). Delivered in phases, each with its own plan in
+   `docs/superpowers/plans/`:
+   - **Phase 0, fixes** (`2026-12-04-luxury-city-phase-0.md`), branch `luxury-phase-0`:
+     - Done and committed (158 tests pass): emission really switches on for glowing materials
+       (`MaterialLibrary.Finish`); floodlit Empire State crown (`Mat.LimestoneFlood`); distant pyramid
+       roofs are matte slate or copper instead of shiny steel (they glowed blue-white at night);
+       facades and floodlights stay dark by day and only light with the ripple; the three pencil
+       towers are one shaft each (A: cantilever and open crown, B: feathered south setbacks,
+       C: plain flat top) instead of ten stacked boxes; world rebuilt and committed.
+     - Next: clean WebGL build (check size budget and `CoreBlit`), browser check, copy into
+       `docs/Build`, commit, then fast-forward `main` to `luxury-phase-0` and push.
+   - **Phase 1, penthouse** in zones (not started: write its plan first).
+   - **Phase 2, shops**: all eight shops made upscale (not started).
+   - **Phase 3, streets**: trees, sidewalk furniture, storefront dressing, an Art Deco plaza, holiday
+     decor (`DecorPlanner` / `DecorBuilder`) (not started).
 
-The web build in `docs/` matches the Golden Hour code (109,462,788 bytes, built 3 December 2026).
+The web build in `docs/` matches the all-night fireworks code. The Phase 0 build will replace it.
 
 Deviations from the Better Buildings plan: tower windows are flat quads in front of the wall rather than
 recessed; no separate cast-iron material; no colour bands on the Empire State crown; shop bays can be as
@@ -78,7 +104,6 @@ fix is to disable the `City_*` probes on WebGL (or switch the game to Low qualit
 
 ### Planned next projects (not started, no spec yet)
 
-- Luxury interiors (penthouse and lobby upgrade).
 - A more realistic player character (Golden Hour gave him an animated rig, but the model is still low-poly).
 
 Each should get its own design spec and implementation plan in `docs/superpowers/` before coding.
@@ -127,7 +152,7 @@ Commit the regenerated files together with the code (`git add -A`).
 ### Run the tests
 
 **Window > General > Test Runner > EditMode**, then run everything under `NycGame.Tests`.
-142 tests pass.
+158 tests pass.
 
 ### Build for the web
 
@@ -197,6 +222,26 @@ example `npx http-server WebBuild` or `python -m http.server -d WebBuild`.
   file with an empty `m_RuntimeSettings` list. Keep the committed version (`git checkout` it), reimport
   it or restart the Editor, and build with Clean Build Cache. The build report should list
   `Shaders/Utils/CoreBlit.shader`. Always load the build in a browser before publishing it.
+- **Emission needs a GI flag.** In Unity 6.6 URP, `SetMaterialKeywords` keeps `_EMISSION` on only when the
+  material's `globalIlluminationFlags` is `RealtimeEmissive` or `BakedEmissive`, and reimport recomputes
+  it. `MaterialLibrary.Finish` sets `RealtimeEmissive` on any material with an emission colour or map;
+  `AgentScripts/refinish_materials.cs` reapplies it to every generated material.
+- **Night glow groups** (`DayCycleBuilder`): facade emitters are dark until the ignition ripple passes;
+  light emitters (shop lights, signs) glow all the time; lamp emitters (street lanterns plus the
+  floodlights `CrownLight`, `SpireLight`, `LimestoneFlood`) follow the lamp level, which is 0 by day.
+  A new glowing material must join one of these groups or it will glow in daylight.
+- **Editor side effects never to commit:** URP global settings, anything in `ProjectSettings/`,
+  `.vsconfig`, `NY-Life.slnx`, `Data/Plugins`, the Awning/Hair/Tie materials, `NYC_*.asset`, the TMP
+  fallback font, and the re-baked `Assets/Game/Generated/Probes` after Build World. Restore them by
+  name (`git restore <path>`), never `git checkout -- .`.
+- **Unity empties `Temp/` every time it starts**, so keep scratch helper scripts in `Builds/agent/`
+  (ignored by git, survives restarts).
+- **Build World can crash the Editor** with a Direct3D 12 "device lost" error on the integrated GPU. The
+  generated files are then half-written: reopen Unity and run Build World again (it succeeded on the
+  second try, in about 25 s).
+- When driving the Editor from the CLI while it is in the background, run
+  `unity command editor set_auto_tick --project-path . -- --enabled true` first, or builds and scripts
+  stall until the window gets focus.
 
 ## 6. Command-line automation (optional)
 
@@ -221,6 +266,8 @@ computer and is not needed. Opening the site in a normal browser is enough.
 
 ## 7. Resuming with an AI assistant
 
-Point it at this file and the specs and plans in `docs/superpowers/`. The next projects are luxury
-interiors and a realistic character, each needing a spec and plan first. Ask it to keep the anonymous
-identity, keep `docs/index.html`, and push to `main` when done.
+Point it at this file and the specs and plans in `docs/superpowers/`. Resume Luxury City from the
+"Next" line in section 2, item 6: finish Phase 0, then write and carry out the plans for Phases 1 to 3
+from the spec. After that, the realistic character needs its own spec and plan. Ask it to keep the
+anonymous identity, keep `docs/index.html` and `docs/TemplateData`, never commit the Editor side
+effects listed in section 5, and push to `main` when each phase ships.
