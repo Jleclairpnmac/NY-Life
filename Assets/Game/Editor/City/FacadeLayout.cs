@@ -293,12 +293,17 @@ namespace NycGame.EditorTools
 
         static ShopBay WithSign(ShopBay b, int sign) { b.sign = sign; return b; }
 
+        /// <summary>Painted storefronts never say PIZZA, WINE &amp; LIQUOR, FLORIST or BAR, so the only shops with
+        /// those signs are the walk-in ones that sell the evening's gifts. Remaps rather than redraws, so the rest
+        /// of the layout keeps its random sequence.</summary>
+        internal static int DecoySign(int sign) => sign switch { 1 => 0, 7 => 4, 9 => 10, 13 => 15, _ => sign };
+
         static ShopBay MakeShop(float s0, float s1, float y0, float y1, bool enterable, System.Random rng) => new ShopBay
         {
             rect = Rect.MinMaxRect(s0, y0, s1, y1),
             awning = rng.NextDouble() < 0.55,
             awningColor = rng.Next(6),
-            sign = rng.Next(16),
+            sign = DecoySign(rng.Next(16)),
             gate = rng.NextDouble() < 0.15 ? 0.3f + 0.6f * (float)rng.NextDouble() : 0f,
             enterable = enterable,
         };

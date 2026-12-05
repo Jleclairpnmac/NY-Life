@@ -28,6 +28,8 @@ namespace NycGame.Elevators
 
         ElevatorStateMachine machine;
         PlayerController rider;
+        Camera view;
+        int viewMask;
         Vector3 carDoorLeftClosed, carDoorRightClosed;
         readonly Vector3[] landingLeftClosed = new Vector3[2];
         readonly Vector3[] landingRightClosed = new Vector3[2];
@@ -70,6 +72,8 @@ namespace NycGame.Elevators
                 float to = stopHeights[machine.TargetFloor];
                 float t = Mathf.SmoothStep(0f, 1f, machine.Travel01);
                 SetCarHeight(Mathf.Lerp(from, to, t));
+                // The camera's wall check runs in LateUpdate; without this it tests the car where physics last left it.
+                Physics.SyncTransforms();
                 if (rider != null)
                 {
                     float floorF = Mathf.Lerp(machine.CurrentFloor == 0 ? 1 : topFloorNumber, machine.TargetFloor == 0 ? 1 : topFloorNumber, t);
@@ -117,16 +121,19 @@ namespace NycGame.Elevators
                 rider = player;
                 rider.BeginRide(car);
                 rider.GetComponent<AreaTracker>()?.SetOverride(Area.Elevator);
+                ShowOnlyCar(true);
             }
             if (carAudio != null) carAudio.Play();
         }
 
         void OnArrived(int floor)
         {
+            SetCarHeight(stopHeights[floor]);   // the last moving frame stops short of 1.0, a few centimetres below the landing
             if (carAudio != null) carAudio.Stop();
             AmbientAudio.Instance?.PlayDing(car.position + Vector3.up * 2.5f);
             if (rider != null)
             {
+                ShowOnlyCar(false);
                 rider.EndRide();
                 rider.GetComponent<AreaTracker>()?.SetOverride(null);
                 rider = null;
@@ -134,6 +141,26 @@ namespace NycGame.Elevators
             }
             if (floor == 0 && SceneManager.GetSceneByName(penthouseScene).isLoaded)
                 SceneManager.UnloadSceneAsync(penthouseScene);
+        }
+
+        /// <summary>
+        /// With the doors shut nothing outside the car can be seen, but the tower's floor slabs cross the shaft. Drawing
+        /// only the car and its rider for the ride keeps them from sweeping through the cabin.
+        /// </summary>
+        void ShowOnlyCar(bool only)
+        {
+            if (only)
+            {
+                view = Camera.main;
+                if (view == null) return;
+                viewMask = view.cullingMask;
+                view.cullingMask = (1 << car.gameObject.layer) | (1 << rider.gameObject.layer);
+            }
+            else if (view != null)
+            {
+                view.cullingMask = viewMask;
+                view = null;
+            }
         }
 
         void SetCarHeight(float y)

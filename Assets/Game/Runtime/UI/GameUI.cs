@@ -19,8 +19,14 @@ namespace NycGame.UI
         static readonly Color Panel = new Color(0.04f, 0.04f, 0.05f, 0.78f);
         static readonly Color Accent = new Color(0.86f, 0.69f, 0.38f);
         static readonly Color TextColor = new Color(0.95f, 0.93f, 0.89f);
+        static readonly Color Urgent = new Color(1f, 0.42f, 0.32f);
 
         public static GameUI Instance { get; private set; }
+
+        /// <summary>Fired once each time the player clicks through the title.</summary>
+        public static event System.Action Began;
+
+        const float LetterboxHeight = 118f;
 
         Mode mode = Mode.ClickToPlay;
         RectTransform root;
@@ -32,7 +38,22 @@ namespace NycGame.UI
         Toggle invertToggle;
         Button[] qualityButtons;
 
-        public bool IsPlaying => mode == Mode.Playing;
+        // Story HUD: clock, Mara's texts, gift tray, letterbox, fade and the end card.
+        CanvasGroup clickGroup;
+        GameObject clockBox, phoneCard, tray, endCard;
+        TextMeshProUGUI clockText, phoneFrom, phoneBody, endTime, endVerdict, endGifts;
+        RectTransform phoneRect, barTop, barBottom;
+        Image fadeImage;
+        Image[] trayIcons;
+        readonly System.Collections.Generic.Queue<(string, string)> texts = new System.Collections.Generic.Queue<(string, string)>();
+        Coroutine phoneRoutine, letterboxRoutine;
+        bool clockUrgent, cardOpen;
+        System.Action playAgain;
+
+        /// <summary>True while a directed shot runs: the player cannot move and prompts are hidden.</summary>
+        public bool Cinematic { get; set; }
+
+        public bool IsPlaying => mode == Mode.Playing && !Cinematic && !cardOpen;
 
         public static void EnsureExists()
         {
@@ -59,11 +80,13 @@ namespace NycGame.UI
         void Update()
         {
             if (messageBox.activeSelf && Time.unscaledTime > messageUntil) messageBox.SetActive(false);
+            if (clockUrgent) clockText.color = Color.Lerp(TextColor, Urgent, 0.6f + 0.4f * Mathf.Sin(Time.unscaledTime * 6f));
             if (loadingOverlay.activeSelf) return;
 
             switch (mode)
             {
                 case Mode.Playing:
+                    if (cardOpen) break;
                     if (GameInput.Pause.WasPressedThisFrame() || Cursor.lockState != CursorLockMode.Locked)
                         SetMode(Mode.Paused);
                     break;
@@ -75,23 +98,43 @@ namespace NycGame.UI
 
         void SetMode(Mode next)
         {
+            bool began = mode == Mode.ClickToPlay && next == Mode.Playing;
             mode = next;
             bool playing = next == Mode.Playing;
             Cursor.lockState = playing ? CursorLockMode.Locked : CursorLockMode.None;
             Cursor.visible = !playing;
-            clickOverlay.SetActive(next == Mode.ClickToPlay && !loadingOverlay.activeSelf);
+            if (began) StartCoroutine(FadeOutTitle());
+            else
+            {
+                clickGroup.alpha = 1f;
+                clickOverlay.SetActive(next == Mode.ClickToPlay && !loadingOverlay.activeSelf);
+            }
             pauseMenu.SetActive(next == Mode.Paused);
             Time.timeScale = next == Mode.Paused ? 0f : 1f;
             AudioListener.pause = next == Mode.Paused;
             if (next == Mode.Paused) RefreshSettingsWidgets();
             if (!playing) SetPrompt(null);
+            if (began) Began?.Invoke();
+        }
+
+        System.Collections.IEnumerator FadeOutTitle()
+        {
+            clickGroup.blocksRaycasts = false;
+            for (float t = 0f; t < 0.7f; t += Time.unscaledDeltaTime)
+            {
+                clickGroup.alpha = 1f - t / 0.7f;
+                yield return null;
+            }
+            clickOverlay.SetActive(false);
+            clickGroup.alpha = 1f;
+            clickGroup.blocksRaycasts = true;
         }
 
         // ---------- public HUD API ----------
 
         public void SetPrompt(string prompt)
         {
-            bool show = !string.IsNullOrEmpty(prompt) && mode == Mode.Playing;
+            bool show = !string.IsNullOrEmpty(prompt) && IsPlaying;
             promptBox.SetActive(show);
             if (show) promptText.text = $"<color=#DDB061><b>E</b></color>   {prompt}";
         }
@@ -126,6 +169,154 @@ namespace NycGame.UI
             SetMode(Mode.ClickToPlay);
         }
 
+        // ---------- story HUD ----------
+
+        /// <summary>Clears everything the evening put on screen; called when a new City scene starts.</summary>
+        public void ResetStory()
+        {
+            StopAllCoroutines();
+            Cinematic = false;
+            cardOpen = false;
+            texts.Clear();
+            clockBox.SetActive(false);
+            clockUrgent = false;
+            phoneCard.SetActive(false);
+            phoneRoutine = letterboxRoutine = null;
+            tray.SetActive(false);
+            for (int i = 0; i < trayIcons.Length; i++) SetGift(i, false, pop: false);
+            endCard.SetActive(false);
+            fadeImage.color = new Color(0f, 0f, 0f, 0f);
+            barTop.sizeDelta = barBottom.sizeDelta = new Vector2(0f, 0f);
+            clickGroup.alpha = 1f;
+            clickGroup.blocksRaycasts = true;
+        }
+
+        public void SetLetterbox(bool on, float seconds = 0.8f)
+        {
+            if (letterboxRoutine != null) StopCoroutine(letterboxRoutine);
+            letterboxRoutine = StartCoroutine(Letterbox(on ? LetterboxHeight : 0f, seconds));
+        }
+
+        System.Collections.IEnumerator Letterbox(float to, float seconds)
+        {
+            float from = barTop.sizeDelta.y;
+            for (float t = 0f; t < seconds; t += Time.unscaledDeltaTime)
+            {
+                float h = Mathf.Lerp(from, to, Mathf.SmoothStep(0f, 1f, t / seconds));
+                barTop.sizeDelta = barBottom.sizeDelta = new Vector2(0f, h);
+                yield return null;
+            }
+            barTop.sizeDelta = barBottom.sizeDelta = new Vector2(0f, to);
+            letterboxRoutine = null;
+        }
+
+        /// <summary>Fades the screen to black (1) or back (0). Yield on it from a coroutine.</summary>
+        public System.Collections.IEnumerator Fade(float to, float seconds)
+        {
+            float from = fadeImage.color.a;
+            for (float t = 0f; t < seconds; t += Time.unscaledDeltaTime)
+            {
+                fadeImage.color = new Color(0f, 0f, 0f, Mathf.Lerp(from, to, t / seconds));
+                yield return null;
+            }
+            fadeImage.color = new Color(0f, 0f, 0f, to);
+        }
+
+        public void ShowClock(bool show) => clockBox.SetActive(show);
+
+        public void SetClock(string text, bool urgent)
+        {
+            clockText.text = text;
+            clockUrgent = urgent;
+            if (!urgent) clockText.color = TextColor;
+        }
+
+        /// <summary>A text message slides in from the top for a few seconds. Messages queue.</summary>
+        public void ShowText(string from, string body)
+        {
+            texts.Enqueue((from, body));
+            if (phoneRoutine == null) phoneRoutine = StartCoroutine(PhoneQueue());
+        }
+
+        System.Collections.IEnumerator PhoneQueue()
+        {
+            const float hidden = 160f;
+            while (texts.Count > 0)
+            {
+                var (from, body) = texts.Dequeue();
+                phoneFrom.text = from;
+                phoneBody.text = body;
+                // A text that wraps grows the card downward, so the second line never runs into the name.
+                float height = Mathf.Max(112f, phoneBody.GetPreferredValues(body, phoneRect.sizeDelta.x - 58f, 0f).y + 70f);
+                phoneRect.sizeDelta = new Vector2(phoneRect.sizeDelta.x, height);
+                float shown = -34f - height * 0.5f; // top edge 34 px down, level with the clock
+                phoneCard.SetActive(true);
+                for (float t = 0f; t < 0.35f; t += Time.unscaledDeltaTime)
+                {
+                    phoneRect.anchoredPosition = new Vector2(0f, Mathf.Lerp(hidden, shown, 1f - Mathf.Pow(1f - t / 0.35f, 3f)));
+                    yield return null;
+                }
+                phoneRect.anchoredPosition = new Vector2(0f, shown);
+                float hold = 2.2f + body.Length * 0.045f;
+                for (float t = 0f; t < hold; t += Time.unscaledDeltaTime) yield return null;
+                for (float t = 0f; t < 0.3f; t += Time.unscaledDeltaTime)
+                {
+                    phoneRect.anchoredPosition = new Vector2(0f, Mathf.Lerp(shown, hidden, (t / 0.3f) * (t / 0.3f)));
+                    yield return null;
+                }
+                phoneCard.SetActive(false);
+            }
+            phoneRoutine = null;
+        }
+
+        public void ShowTray(bool show) => tray.SetActive(show);
+
+        /// <summary>Lights (or dims) the gift icon at <paramref name="index"/> with a little pop.</summary>
+        public void SetGift(int index, bool have, bool pop = true)
+        {
+            if (index < 0 || index >= trayIcons.Length) return;
+            var icon = trayIcons[index];
+            icon.color = have ? Color.white : new Color(1f, 1f, 1f, 0.22f);
+            icon.transform.parent.GetComponent<Image>().color = have ? new Color(Accent.r, Accent.g, Accent.b, 0.35f) : Panel;
+            if (have && pop) StartCoroutine(Pop(icon.transform.parent));
+        }
+
+        static System.Collections.IEnumerator Pop(Transform t)
+        {
+            for (float k = 0f; k < 0.4f; k += Time.unscaledDeltaTime)
+            {
+                t.localScale = Vector3.one * (1f + 0.45f * Mathf.Sin(Mathf.PI * k / 0.4f) * (1f - k / 0.4f));
+                yield return null;
+            }
+            t.localScale = Vector3.one;
+        }
+
+        /// <summary>The closing card. Frees the cursor until the player picks an option.</summary>
+        public void ShowEndCard(string time, string verdict, string gifts, System.Action onPlayAgain)
+        {
+            endTime.text = time;
+            endVerdict.text = verdict;
+            endGifts.text = gifts;
+            playAgain = onPlayAgain;
+            endCard.SetActive(true);
+            cardOpen = true;
+            SetPrompt(null);
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+            StartCoroutine(Pop(endCard.transform.GetChild(0)));
+        }
+
+        void CloseEndCard()
+        {
+            endCard.SetActive(false);
+            cardOpen = false;
+            if (mode == Mode.Playing)
+            {
+                Cursor.lockState = CursorLockMode.Locked;
+                Cursor.visible = false;
+            }
+        }
+
         // ---------- construction ----------
 
         void Build()
@@ -150,7 +341,8 @@ namespace NycGame.UI
             promptBox = Box("Prompt", new Vector2(0.5f, 0f), new Vector2(0f, 120f), new Vector2(520f, 64f), Panel);
             promptText = Label(promptBox.transform, "", 30, TextAlignmentOptions.Center);
 
-            floorBox = Box("Floor", new Vector2(0.5f, 1f), new Vector2(0f, -90f), new Vector2(220f, 80f), Panel);
+            // Top left, mirroring the clock: the top centre belongs to Mara's texts, which can arrive mid-ride.
+            floorBox = Box("Floor", new Vector2(0f, 1f), new Vector2(150f, -74f), new Vector2(220f, 80f), Panel);
             floorText = Label(floorBox.transform, "", 42, TextAlignmentOptions.Center);
             floorText.color = Accent;
             floorBox.SetActive(false);
@@ -159,25 +351,120 @@ namespace NycGame.UI
             messageText = Label(messageBox.transform, "", 26, TextAlignmentOptions.Center);
             messageBox.SetActive(false);
 
+            BuildStoryHud();
             BuildClickOverlay();
             BuildPauseMenu();
             BuildLoadingOverlay();
         }
 
+        void BuildStoryHud()
+        {
+            // Clock, top right.
+            clockBox = Box("Clock", new Vector2(1f, 1f), new Vector2(-150f, -70f), new Vector2(220f, 72f), Panel);
+            clockText = Label(clockBox.transform, "7:42 PM", 38, TextAlignmentOptions.Center);
+            clockText.fontStyle = FontStyles.Bold;
+            clockBox.SetActive(false);
+
+            // Gift tray, bottom left: three slots that light up as gifts are picked up.
+            tray = new GameObject("GiftTray", typeof(RectTransform));
+            tray.transform.SetParent(root, false);
+            Place((RectTransform)tray.transform, new Vector2(0f, 0f), new Vector2(170f, 80f), new Vector2(260f, 84f));
+            trayIcons = new Image[3];
+            for (int i = 0; i < 3; i++)
+            {
+                var slot = Box($"Slot{i}", new Vector2(0.5f, 0.5f), new Vector2(-86f + i * 86f, 0f), new Vector2(74f, 74f), Panel, tray.transform);
+                var iconGo = new GameObject("Icon", typeof(RectTransform), typeof(Image));
+                iconGo.transform.SetParent(slot.transform, false);
+                trayIcons[i] = iconGo.GetComponent<Image>();
+                trayIcons[i].sprite = StoryIcons.Get(i);
+                trayIcons[i].preserveAspect = true;
+                trayIcons[i].raycastTarget = false;
+                Place((RectTransform)iconGo.transform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(58f, 58f));
+            }
+            tray.SetActive(false);
+
+            // Mara's texts slide down from the top centre.
+            phoneCard = Box("Phone", new Vector2(0.5f, 1f), new Vector2(0f, 140f), new Vector2(720f, 112f), new Color(0.05f, 0.05f, 0.07f, 0.9f));
+            phoneRect = (RectTransform)phoneCard.transform;
+            var edge = (RectTransform)Box("Edge", new Vector2(0f, 0.5f), new Vector2(3f, 0f), new Vector2(6f, 112f), Accent, phoneCard.transform).transform;
+            edge.anchorMin = Vector2.zero;
+            edge.anchorMax = Vector2.up;
+            edge.sizeDelta = new Vector2(6f, 0f);
+            phoneFrom = Label(phoneCard.transform, "MARA", 20, TextAlignmentOptions.TopLeft);
+            phoneFrom.color = Accent;
+            phoneFrom.characterSpacing = 12f;
+            phoneFrom.fontStyle = FontStyles.Bold;
+            phoneFrom.margin = new Vector4(34f, 16f, 24f, 0f);
+            phoneBody = Label(phoneCard.transform, "", 31, TextAlignmentOptions.BottomLeft);
+            phoneBody.margin = new Vector4(34f, 0f, 24f, 18f);
+            phoneCard.SetActive(false);
+
+            // Letterbox bars, then the fade on top of everything in the scene.
+            barTop = (RectTransform)Box("LetterboxTop", new Vector2(0.5f, 1f), Vector2.zero, Vector2.zero, Color.black).transform;
+            barTop.anchorMin = new Vector2(0f, 1f);
+            barTop.anchorMax = new Vector2(1f, 1f);
+            barTop.pivot = new Vector2(0.5f, 1f);
+            barBottom = (RectTransform)Box("LetterboxBottom", new Vector2(0.5f, 0f), Vector2.zero, Vector2.zero, Color.black).transform;
+            barBottom.anchorMin = new Vector2(0f, 0f);
+            barBottom.anchorMax = new Vector2(1f, 0f);
+            barBottom.pivot = new Vector2(0.5f, 0f);
+            barTop.anchoredPosition = barBottom.anchoredPosition = Vector2.zero;
+            barTop.sizeDelta = barBottom.sizeDelta = Vector2.zero;
+
+            var fade = FullScreen("Fade", new Color(0f, 0f, 0f, 0f));
+            fadeImage = fade.GetComponent<Image>();
+            fadeImage.raycastTarget = false;
+
+            BuildEndCard();
+        }
+
+        void BuildEndCard()
+        {
+            endCard = FullScreen("EndCard", new Color(0f, 0f, 0f, 0.35f));
+            var panel = Box("Panel", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(760f, 520f), Panel, endCard.transform);
+            Box("Rule", new Vector2(0.5f, 1f), new Vector2(0f, -4f), new Vector2(760f, 8f), Accent, panel.transform);
+
+            endTime = Label(panel.transform, "", 96, TextAlignmentOptions.Center);
+            endTime.color = Accent;
+            endTime.fontStyle = FontStyles.Bold;
+            Place(endTime.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -110f), new Vector2(700f, 120f));
+            endVerdict = Label(panel.transform, "", 44, TextAlignmentOptions.Center);
+            Place(endVerdict.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -210f), new Vector2(700f, 60f));
+            endGifts = Label(panel.transform, "", 30, TextAlignmentOptions.Center);
+            endGifts.color = new Color(1f, 1f, 1f, 0.7f);
+            Place(endGifts.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -270f), new Vector2(700f, 44f));
+
+            MakeButton(panel.transform, "KEEP EXPLORING", new Vector2(-170f, -410f), new Vector2(310f, 72f), 28, CloseEndCard);
+            MakeButton(panel.transform, "PLAY AGAIN", new Vector2(170f, -410f), new Vector2(310f, 72f), 28, () =>
+            {
+                CloseEndCard();
+                playAgain?.Invoke();
+            });
+            endCard.SetActive(false);
+        }
+
         void BuildClickOverlay()
         {
-            clickOverlay = FullScreen("ClickToPlay", new Color(0f, 0f, 0f, 0.45f));
-            var title = Label(clickOverlay.transform, "NEW YORK", 110, TextAlignmentOptions.Center);
-            title.characterSpacing = 30f;
-            title.color = Accent;
-            Place(title.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 140f), new Vector2(1400f, 160f));
-            var sub = Label(clickOverlay.transform, "Click to explore", 40, TextAlignmentOptions.Center);
-            Place(sub.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 20f), new Vector2(900f, 60f));
+            clickOverlay = FullScreen("ClickToPlay", new Color(0f, 0f, 0f, 0.12f));
+            clickGroup = clickOverlay.AddComponent<CanvasGroup>();
+            // A soft dark pool behind the words keeps them legible wherever the orbit puts the tower.
+            var shade = Box("Shade", new Vector2(0.5f, 0.5f), new Vector2(0f, 90f), new Vector2(1900f, 600f), new Color(0f, 0f, 0f, 0.6f), clickOverlay.transform).GetComponent<Image>();
+            shade.sprite = SoftSprite();
+            shade.raycastTarget = false;
+            var title = Label(clickOverlay.transform, "NEW YORK", 128, TextAlignmentOptions.Center);
+            title.characterSpacing = 34f;
+            title.color = TextColor;
+            title.fontStyle = FontStyles.Bold;
+            Place(title.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 150f), new Vector2(1500f, 170f));
+            Box("Rule", new Vector2(0.5f, 0.5f), new Vector2(0f, 62f), new Vector2(120f, 4f), Accent, clickOverlay.transform);
+            var sub = Label(clickOverlay.transform, "Click to begin", 40, TextAlignmentOptions.Center);
+            sub.color = Accent;
+            Place(sub.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 10f), new Vector2(900f, 60f));
             var help = Label(clickOverlay.transform,
                 "WASD  move     Mouse  look     Shift  run     Space  jump     E  interact     Wheel  zoom     Esc  pause",
-                24, TextAlignmentOptions.Center);
-            help.color = new Color(1f, 1f, 1f, 0.75f);
-            Place(help.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -60f), new Vector2(1600f, 40f));
+                22, TextAlignmentOptions.Center);
+            help.color = new Color(1f, 1f, 1f, 0.7f);
+            Place(help.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 60f), new Vector2(1600f, 40f));
 
             var button = clickOverlay.AddComponent<Button>();
             button.transition = Selectable.Transition.None;
@@ -361,7 +648,27 @@ namespace NycGame.UI
             rt.offsetMin = rt.offsetMax = Vector2.zero;
         }
 
-        static Sprite whiteSprite;
+        static Sprite whiteSprite, softSprite;
+
+        /// <summary>White ellipse, solid to 30% of its radius, then fading smoothly to clear at its edge.</summary>
+        static Sprite SoftSprite()
+        {
+            if (softSprite != null) return softSprite;
+            const int w = 128, h = 64;
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            var px = new Color32[w * h];
+            for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                float u = (x + 0.5f) / w * 2f - 1f, v = (y + 0.5f) / h * 2f - 1f;
+                float a = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.3f, 1f, Mathf.Sqrt(u * u + v * v)));
+                px[y * w + x] = new Color32(255, 255, 255, (byte)(a * 255f));
+            }
+            tex.SetPixels32(px);
+            tex.Apply();
+            softSprite = Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f));
+            return softSprite;
+        }
 
         static Sprite WhiteSprite()
         {

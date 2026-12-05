@@ -17,8 +17,16 @@ namespace NycGame.Player
         [SerializeField] float smoothing = 6f;
 
         float chosen;
+        Vector3 damping;
+        LayerMask collideWith;
 
-        void Start() => chosen = defaultDistance;
+        void Start()
+        {
+            chosen = defaultDistance;
+            if (follow == null) return;
+            damping = follow.Damping;
+            collideWith = follow.AvoidObstacles.CollisionFilter;
+        }
 
         void Update()
         {
@@ -30,7 +38,16 @@ namespace NycGame.Player
             }
 
             float target = chosen;
-            switch (areaTracker != null ? areaTracker.Current : Area.Street)
+            var area = areaTracker != null ? areaTracker.Current : Area.Street;
+            // In the car the camera rides fixed to it (it tops 35 m/s, so any lag drops the camera through the floor) and
+            // only checks the car's own walls: the shaft runs through the tower's solid boxes, and a wall check that starts
+            // inside one of them throws the camera out of the building.
+            bool inCar = area == Area.Elevator;
+            follow.Damping = inCar ? Vector3.zero : damping;
+            var avoid = follow.AvoidObstacles;
+            avoid.CollisionFilter = inCar ? LayerMask.GetMask("Elevator") : collideWith;
+            follow.AvoidObstacles = avoid;
+            switch (area)
             {
                 case Area.Elevator: target = Mathf.Min(target, 1.9f); break;
                 case Area.Lobby:

@@ -37,6 +37,10 @@ namespace NycGame.EditorTools
         public const float MinWidth = 8f, MaxWidth = 12f, MinDepth = 9f, MaxDepth = 12f, DoorWidth = 1.4f, PropClearance = 1.5f, MinGround = 4.2f;
 
         const int ShopCount = 8;
+        static readonly int[] GiftSides = { 2, 3, 1 };
+
+        /// <summary>Shops that sell one of the evening's gifts: the florist, the pizzeria and the wine bar.</summary>
+        public static bool IsGiftShop(ShopType t) => t == ShopType.Flowers || t == ShopType.Pizza || t == ShopType.Bar;
         const float Step = 0.5f;
 
         struct Placed
@@ -68,16 +72,21 @@ namespace NycGame.EditorTools
             var chosen = new List<ShopSite>();
             var usedBuildings = new HashSet<int>();
             var taken = new bool[placed.Count];
+            // One shop per side of the Meridian first, the nearest one: the evening is five minutes long.
+            var firstSide = new List<int>();
             for (int side = 0; side < 4 && chosen.Count < ShopCount; side++)
             {
+                int best = -1;
                 for (int i = 0; i < placed.Count; i++)
                 {
                     if (taken[i] || placed[i].side != side || usedBuildings.Contains(placed[i].site.buildingId)) continue;
-                    taken[i] = true;
-                    usedBuildings.Add(placed[i].site.buildingId);
-                    chosen.Add(placed[i].site);
-                    break;
+                    if (best < 0 || Vector2.Distance(placed[i].site.door, heroCenter) < Vector2.Distance(placed[best].site.door, heroCenter)) best = i;
                 }
+                if (best < 0) continue;
+                taken[best] = true;
+                usedBuildings.Add(placed[best].site.buildingId);
+                chosen.Add(placed[best].site);
+                firstSide.Add(side);
             }
             for (int i = 0; i < placed.Count && chosen.Count < ShopCount; i++)
             {
@@ -93,10 +102,22 @@ namespace NycGame.EditorTools
                 int j = rng.Next(i + 1);
                 (types[i], types[j]) = (types[j], types[i]);
             }
-            for (int i = 0; i < chosen.Count; i++)
+            // The evening's three gift shops take the near shops south (where the player lands), west and east of
+            // the Meridian, so each is a short walk in a different direction; the other types fill the rest.
+            var gifts = new List<ShopType>();
+            var rest = new List<ShopType>();
+            foreach (var t in types) (IsGiftShop(t) ? gifts : rest).Add(t);
+            var assigned = new ShopType?[chosen.Count];
+            foreach (int side in GiftSides)
+            {
+                int i = firstSide.IndexOf(side);
+                if (i >= 0 && gifts.Count > 0) { assigned[i] = gifts[0]; gifts.RemoveAt(0); }
+            }
+            rest.InsertRange(0, gifts); // a side with no shop: its gift goes to the next free site
+            for (int i = 0, k = 0; i < chosen.Count; i++)
             {
                 var s = chosen[i];
-                s.type = types[i % types.Length];
+                s.type = assigned[i] ?? rest[k++ % rest.Count];
                 chosen[i] = s;
             }
             return chosen;

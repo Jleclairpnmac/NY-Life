@@ -64,6 +64,32 @@ namespace NycGame.Tests
         }
 
         [Test]
+        public void GiftShops_AreTheNearestShopsSouthWestAndEast()
+        {
+            for (int seed = 0; seed < 10; seed++)
+            {
+                var sites = ShopPlanner.Pick(Ring(), Hero, HeroCenter, new List<Vector2>(), seed);
+                var giftSides = new HashSet<int>();
+                foreach (var s in sites)
+                {
+                    if (!ShopPlanner.IsGiftShop(s.type)) continue;
+                    int side = Side(s.door);
+                    giftSides.Add(side);
+                    foreach (var other in sites)
+                        if (Side(other.door) == side)
+                            Assert.LessOrEqual(Vector2.Distance(s.door, HeroCenter), Vector2.Distance(other.door, HeroCenter) + 1e-3f);
+                }
+                CollectionAssert.AreEquivalent(new[] { 1, 2, 3 }, giftSides);
+            }
+        }
+
+        static int Side(Vector2 door)
+        {
+            var d = door - HeroCenter;
+            return Mathf.Abs(d.x) > Mathf.Abs(d.y) ? (d.x > 0 ? 1 : 3) : (d.y > 0 ? 0 : 2);
+        }
+
+        [Test]
         public void DoorsKeepClearOfProps()
         {
             var c = Ring();

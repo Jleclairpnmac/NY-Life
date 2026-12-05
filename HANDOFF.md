@@ -1,7 +1,7 @@
 # Handoff: NY Life (Unity WebGL NYC game)
 
 Everything needed to pick this project up on a fresh computer with only this GitHub repo.
-Last updated: 2 December 2026.
+Last updated: 3 December 2026.
 
 - Repo: https://github.com/Jleclairpnmac/NY-Life (branch `main`)
 - Playable web build: GitHub Pages serves the `docs/` folder of `main`
@@ -13,16 +13,18 @@ Last updated: 2 December 2026.
 
 ## 1. What the game is
 
-A third-person walk around a stylised Manhattan at golden hour. You play a man in a black suit who
-walks the streets, enters a hero Art Deco skyscraper ("the Meridian"), rides the elevator to a penthouse
-with a terrace and views of the skyline, and can ride back down.
+A short evening in a stylised Manhattan at golden hour. You play a man in a black suit. Mara texts
+that her rooftop party at the Meridian, a hero Art Deco skyscraper, starts at sunset, and the sun is
+really going down. You can pick up flowers, pizza or wine at shops near the tower, then ride the
+elevator to the penthouse. On the terrace the sun sets, the city switches on in a ripple and fireworks
+start over the river. An end card sums up the evening, and you can keep walking the city at night.
 
-Controls: WASD move, mouse look, Shift run, Space jump, E interact (elevator call button and panel),
-mouse wheel zoom, Esc pause (frees the cursor), left click to resume.
+Controls: WASD move, mouse look, Shift run, Space jump, E interact (shop counters, elevator call button
+and panel), mouse wheel zoom, Esc pause (frees the cursor), left click to resume.
 
 ## 2. What has been built so far
 
-Three design specs and their implementation plans live in `docs/superpowers/specs/` and
+Four design specs live in `docs/superpowers/specs/`, and the first three have implementation plans in
 `docs/superpowers/plans/`. Read them for full detail.
 
 1. **NYC Penthouse** (`2026-12-01-nyc-penthouse*.md`), done: city grid, streets, buildings, hero tower,
@@ -46,9 +48,23 @@ Three design specs and their implementation plans live in `docs/superpowers/spec
    - `LookSetup` (fog 0.0008; bloom threshold 1.1, intensity 0.6, scatter 0.65, clamp 40; three baked
      street reflection probes) and `QualityLook` on the camera. Low turns off interior windows, bloom,
      probes and shop lights; LOD bias is 0.45 / 1.0 / 1.7 for Low / Medium / High.
+4. **Golden Hour** (`2026-12-03-golden-hour-design.md`), done on branch `golden-hour`. `NycGame.Story.Evening`
+   owns the run (`Opening → Exploring → Ascending → Finale → Night`, outcome on time or late):
+   - Attract-mode flyover under a letterboxed NEW YORK title; a click blends down to the player.
+   - Mara's texts on a phone card, and a HUD clock from 7:42 PM to sunset at 7:51 PM (300 s of play).
+   - The florist, pizza place and bar (sign WINE & LIQUOR) are always the nearest walk-in shops south,
+     west and east of the Meridian. Each has a counter gift; the bouquet and pizza box are carried in a
+     bent right arm, and each gift shows at the party.
+   - The player is the Quaternius `Man_Suit` rig with idle/walk/run, jump and land; party guests clap.
+   - The elevator ride stays inside the car, with a floor counter at the top left.
+   - The terrace finale: a crane shot from beside him at the rail, a 14 s sunset driven by `DayCycle`
+     (sky, sun, fog, window shaders, lamps, car lights), the ignition ripple out from the Meridian,
+     music, cheering guests, and a fireworks show (`Fireworks`) launched 1.2 km west, past the edge of
+     the city, so the shells rise from the horizon behind the skyline.
+     The end card waits for the show to finish. Fireworks repeat every 90 s at night while up high.
+   - Running late sets the sun wherever the player is; the fireworks still play on the terrace.
 
-The web build in `docs/` matches the code as of "Rebuild web player with better buildings"
-(109,454,860 bytes, 3.3 MB more than before).
+The web build in `docs/` matches the Golden Hour code (109,462,788 bytes, built 3 December 2026).
 
 Deviations from the Better Buildings plan: tower windows are flat quads in front of the wall rather than
 recessed; no separate cast-iron material; no colour bands on the Empire State crown; shop bays can be as
@@ -63,7 +79,7 @@ fix is to disable the `City_*` probes on WebGL (or switch the game to Low qualit
 ### Planned next projects (not started, no spec yet)
 
 - Luxury interiors (penthouse and lobby upgrade).
-- A more realistic player character.
+- A more realistic player character (Golden Hour gave him an animated rig, but the model is still low-poly).
 
 Each should get its own design spec and implementation plan in `docs/superpowers/` before coding.
 
@@ -111,7 +127,7 @@ Commit the regenerated files together with the code (`git add -A`).
 ### Run the tests
 
 **Window > General > Test Runner > EditMode**, then run everything under `NycGame.Tests`.
-116 tests pass.
+142 tests pass.
 
 ### Build for the web
 
@@ -159,6 +175,28 @@ example `npx http-server WebBuild` or `python -m http.server -d WebBuild`.
 - Teleporting by disabling the CharacterController skips `OnTriggerExit`. `AreaTracker` therefore also
   checks `AreaZone.Contains` each frame.
 - Bright single pixels at sunset are sun glints; Task 10's bloom clamp handles them.
+- A particle system's Limit Velocity drag slows every particle by the same m/s, so fast stars fly on
+  and slow ones stop dead, which turns bursts into straight lines. `Fireworks.LateUpdate` applies
+  proportional (exponential) drag itself instead.
+- In a batch-mode Editor the pointer cannot lock, so `GameUI` pauses the game (time scale 0) right after
+  the click. A play-mode script has to set `GameUI`'s mode to playing and then disable `GameUI` before
+  driving the evening.
+- Teleporting the player into the elevator car never registers the car's zone, so the arrival fires at
+  once. Teleport outside the doors and walk in with the CharacterController instead.
+- The elevator shaft runs through the tower's solid collider blocks, so during the ride the camera's
+  wall check starts inside them and throws the camera out of the car. While the player rides,
+  `CameraZoom` checks only the `Elevator` layer and turns off follow damping, and `Elevator` makes the
+  camera draw only the car and the player. The car's floor stops 1 cm above the sidewalk and the setback
+  roof, because two floors in the same plane flicker.
+- The fireworks are sized for a show 450 m away. `Fireworks.FitToDistance` scales the layout, star
+  sizes and gravity by the real distance and brightens the stars against the fog, so
+  `Evening.showCenter` can move without retuning.
+- **Black screen in the web build** with "Cannot create required material because shader is null" in the
+  browser console means URP's own blit and copy shaders were left out. The build takes them from the
+  imported `Assets/Settings/UniversalRenderPipelineGlobalSettings.asset`, and the Editor can re-save that
+  file with an empty `m_RuntimeSettings` list. Keep the committed version (`git checkout` it), reimport
+  it or restart the Editor, and build with Clean Build Cache. The build report should list
+  `Shaders/Utils/CoreBlit.shader`. Always load the build in a browser before publishing it.
 
 ## 6. Command-line automation (optional)
 

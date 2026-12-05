@@ -25,7 +25,7 @@ namespace NycGame.EditorTools
                 case ShopType.Flowers: return 9;
                 case ShopType.Bakery: return 10;
                 case ShopType.Boutique: return 11;
-                default: return 13;
+                default: return 7; // the bar sells the wine, so its sign says WINE & LIQUOR
             }
         }
 
@@ -122,6 +122,7 @@ namespace NycGame.EditorTools
                 clerk.transform.rotation = Quaternion.LookRotation(r);
                 clerk.AddComponent<ShopClerk>();
             }
+            AddGiftCounter(site.type, center, x, interior.transform, hw, depth);
 
             var zoneGo = new GameObject("Zone");
             zoneGo.transform.SetParent(shell.transform, false);
@@ -135,6 +136,37 @@ namespace NycGame.EditorTools
             zone.priority = 2;
             zone.ambience = AmbienceFor(site.type);
             return root;
+        }
+
+        /// <summary>The florist, the pizzeria and the bar each sell one gift: it sits on the counter in front
+        /// of the clerk, with a trigger on the customer side so E picks it up.</summary>
+        static void AddGiftCounter(ShopType type, Vector3 center, Ctx x, Transform interior, float hw, float depth)
+        {
+            NycGame.Story.Gift gift;
+            switch (type)
+            {
+                case ShopType.Flowers: gift = NycGame.Story.Gift.Flowers; break;
+                case ShopType.Pizza: gift = NycGame.Story.Gift.Pizza; break;
+                case ShopType.Bar: gift = NycGame.Story.Gift.Wine; break;
+                default: return;
+            }
+            // Same counter geometry as Furnish.
+            float cu = -hw + 1.5f, w0 = 2.4f, w1 = Mathf.Min(depth - 2f, 6f), wItem = (w0 + w1) * 0.5f - 0.4f;
+
+            var counter = new GameObject("GiftCounter");
+            counter.transform.SetParent(interior, false);
+            counter.layer = LayerMask.NameToLayer("Ignore Raycast");
+            counter.transform.position = center + x.L(cu + 0.9f, 1.0f, wItem);
+            var trigger = counter.AddComponent<BoxCollider>();
+            trigger.isTrigger = true;
+            trigger.size = x.Size(1.4f, 2f, 1.8f);
+
+            var item = (GameObject)PrefabUtility.InstantiatePrefab(GiftPropBuilder.Load(gift), interior);
+            item.name = $"Gift_{gift}";
+            item.transform.SetPositionAndRotation(center + x.L(cu - 0.05f, 1.05f, wItem), Quaternion.LookRotation(-x.r));
+            var gc = counter.AddComponent<NycGame.Story.GiftCounter>();
+            gc.gift = gift;
+            gc.item = item.transform;
         }
 
         static (Mat floor, Mat wall) Finishes(ShopType t)

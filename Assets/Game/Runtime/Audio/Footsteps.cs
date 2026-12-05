@@ -6,13 +6,13 @@ namespace NycGame.Audio
     /// <summary>Plays a footstep for every stride of planar distance the player covers on the ground.</summary>
     public class Footsteps : MonoBehaviour
     {
-        /// <summary>Speed where <see cref="SuitedManAnimator"/> starts blending from walk to run.</summary>
+        /// <summary>Speed where the walk clip plays at full speed in <see cref="NycGame.Player.PlayerAnimator"/>; above it the run blend starts.</summary>
         const float RunBlendStart = 1.6f;
         const float MinAirTime = 0.2f;
 
         [SerializeField] PlayerController player;
-        [SerializeField] float walkStride = 0.7f;
-        [SerializeField] float runStride = 0.95f;
+        [SerializeField] float walkStride = 0.83f;
+        [SerializeField] float runStride = 1.97f;
         [SerializeField] float walkVolume = 0.35f;
         [SerializeField] float runVolume = 0.5f;
 
