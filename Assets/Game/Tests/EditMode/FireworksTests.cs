@@ -1,7 +1,9 @@
 using System;
+using System.Collections.Generic;
 using NUnit.Framework;
 using NycGame.Audio;
 using NycGame.Fx;
+using UnityEngine;
 
 namespace NycGame.Tests
 {
@@ -65,6 +67,46 @@ namespace NycGame.Tests
                 else if (e.time > curtain - 60f && e.time <= curtain - 30f) before++;
             }
             Assert.Greater(barrage, before * 2, "the barrage is the last 30 s only");
+        }
+
+        [Test]
+        public void Ring_EveryBurstSurroundsTheTowerInsideTheBand()
+        {
+            var axis = new Vector3(415f, 0f, 310f);
+            var show = Fireworks.Schedule(5, 240f);
+            var points = Fireworks.RingLayout(show, axis);
+            Assert.AreEqual(show.Count, points.Length);
+            var quadrants = new int[4];
+            foreach (var p in points)
+            {
+                var flat = new Vector2(p.x - axis.x, p.z - axis.z);
+                Assert.That(flat.magnitude, Is.InRange(Fireworks.RingInner - 0.01f, Fireworks.RingOuter + 0.01f));
+                Assert.That(p.y, Is.InRange(Fireworks.RingHeight - 20f, Fireworks.RingHeight + 80f));
+                float angle = Mathf.Atan2(flat.x, flat.y) + Mathf.PI;
+                quadrants[Mathf.Clamp((int)(angle / (Mathf.PI * 0.5f)), 0, 3)]++;
+            }
+            foreach (int q in quadrants) Assert.Greater(q, points.Length / 8, "every side gets its share");
+        }
+
+        [Test]
+        public void Ring_TheCurtainIsSpreadEvenlyAround()
+        {
+            var show = Fireworks.Schedule(5, 240f);
+            var points = Fireworks.RingLayout(show, Vector3.zero);
+            float curtain = show[show.Count - 1].time;
+            var angles = new List<float>();
+            for (int i = 0; i < show.Count; i++)
+                if (show[i].time >= curtain) angles.Add(Mathf.Atan2(points[i].x, points[i].z));
+            Assert.AreEqual(7, angles.Count);
+            angles.Sort();
+            for (int i = 1; i < angles.Count; i++)
+                Assert.AreEqual(2f * Mathf.PI / 7f, angles[i] - angles[i - 1], 1e-3f);
+        }
+
+        [Test]
+        public void Ring_IsEmptyForAnEmptyShow()
+        {
+            Assert.IsEmpty(Fireworks.RingLayout(new List<ShowEvent>(), Vector3.zero));
         }
 
         [Test]

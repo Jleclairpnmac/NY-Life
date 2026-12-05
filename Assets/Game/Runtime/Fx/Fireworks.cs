@@ -65,6 +65,11 @@ namespace NycGame.Fx
         // whole (offsets, radii, star sizes and gravity alike), so it keeps its shape and fills the same part of the sky.
         const float DesignDistance = 450f;
 
+        /// <summary>Ring shows: bursts this far from the tower axis, at this height plus the event's y offset.</summary>
+        public const float RingInner = 250f, RingOuter = 400f, RingHeight = 230f;
+        // Radians per second the ring show's heading turns, so every side keeps getting shells.
+        const float RingSpin = 0.9f;
+
         enum Layer { Shell, Spark, Star, Streak, Willow, Glitter, Flash }
 
         // Per layer: gravity (m/s^2) and linear drag (1/s). A star launched at speed v coasts out to v / drag metres,
@@ -125,6 +130,7 @@ namespace NycGame.Fx
         float showClock;
         bool showRunning;
         Vector3 showCenter, showRight, showForward;
+        Vector3[] ringPoints;
         float reach = 1f;
 
         float flash, lingerUntil;
@@ -179,6 +185,47 @@ namespace NycGame.Fx
             showIndex = 0;
             showClock = 0f;
             showRunning = show.Count > 0;
+            ringPoints = null;
+        }
+
+        /// <summary>
+        /// Plays the same choreography wrapped all the way around <paramref name="axis"/> (a point on the tower's
+        /// vertical axis; only x and z are used). See <see cref="RingLayout"/>.
+        /// </summary>
+        public void PlayRing(Vector3 axis, float seconds)
+        {
+            show = Schedule(seed + shows++, seconds);
+            ringPoints = RingLayout(show, axis);
+            float middle = (RingInner + RingOuter) * 0.5f;
+            FitToDistance(new Vector2(middle, RingHeight - ViewerPosition().y).magnitude);
+            showIndex = 0;
+            showClock = 0f;
+            showRunning = show.Count > 0;
+        }
+
+        /// <summary>
+        /// Burst points for a ring show. The heading turns with time and alternate shells go to the opposite side;
+        /// an event's x offset becomes an angle along the ring, its z offset the distance between
+        /// <see cref="RingInner"/> and <see cref="RingOuter"/>. The curtain (the events at the last time) is
+        /// spread evenly around the circle.
+        /// </summary>
+        public static Vector3[] RingLayout(List<ShowEvent> show, Vector3 axis)
+        {
+            var points = new Vector3[show.Count];
+            if (show.Count == 0) return points;
+            float curtain = show[show.Count - 1].time, middle = (RingInner + RingOuter) * 0.5f;
+            int curtainCount = 0, curtainIndex = 0;
+            foreach (var e in show) if (e.time >= curtain) curtainCount++;
+            for (int i = 0; i < show.Count; i++)
+            {
+                var e = show[i];
+                float angle = e.time >= curtain
+                    ? curtainIndex++ * 2f * Mathf.PI / curtainCount
+                    : e.time * RingSpin + e.offset.x / middle + (i % 2) * Mathf.PI;
+                float distance = Mathf.Lerp(RingInner, RingOuter, Mathf.InverseLerp(-90f, 90f, e.offset.z));
+                points[i] = new Vector3(axis.x + Mathf.Sin(angle) * distance, RingHeight + e.offset.y, axis.z + Mathf.Cos(angle) * distance);
+            }
+            return points;
         }
 
         /// <summary>
@@ -339,7 +386,7 @@ namespace NycGame.Fx
             if (showRunning)
             {
                 showClock += dt;
-                while (showIndex < show.Count && show[showIndex].time <= showClock) LaunchEvent(show[showIndex++], ear);
+                while (showIndex < show.Count && show[showIndex].time <= showClock) { LaunchEvent(showIndex, ear); showIndex++; }
                 if (showIndex >= show.Count) showRunning = false;
             }
 
@@ -383,9 +430,12 @@ namespace NycGame.Fx
             }
         }
 
-        void LaunchEvent(ShowEvent e, Vector3 ear)
+        void LaunchEvent(int index, Vector3 ear)
         {
-            var burst = showCenter + (showRight * e.offset.x + Vector3.up * e.offset.y + showForward * e.offset.z) * reach;
+            var e = show[index];
+            var burst = ringPoints != null
+                ? ringPoints[index]
+                : showCenter + (showRight * e.offset.x + Vector3.up * e.offset.y + showForward * e.offset.z) * reach;
             float drift = 18f * reach;
             var from = new Vector3(burst.x + Range(-drift, drift), Mathf.Min(launchHeight, burst.y - 40f * reach), burst.z + Range(-drift, drift));
             Launch(from, burst, e.style, ColorAt(e.color), ColorAt(e.accent), e.scale * reach, ear);
