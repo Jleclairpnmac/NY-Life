@@ -125,6 +125,25 @@ Four design specs live in `docs/superpowers/specs/`, and the first three have im
        a perimeter ring.
      - Web build published (`totalSizeBytes` 115,322,486; largest file `WebBuild.data.unityweb`
        50.3 MB, under the 100 MB GitHub limit; browser check clean); merged to `main`.
+7. **Festive finale, night sky, phones** (on `luxury-phase-3`, commits `98ae3f0`, `fc46faf`):
+   - Grand opening (`Fireworks.PlayGrandOpening` / `GrandOpening()`), played by `Evening` in front of the
+     crane's end pose: a 7-shell salvo across the frame, snowflake / tree / heart / star shapes, then
+     MERRY CHRISTMAS over HAPPY NEW YEAR in dot letters (`Layer.Letter`, 5x7 `Glyphs`) that hold 3 s and
+     sparkle down (`SparkleDown`). The cinematic holds 13.5 s. New burst styles: Heart, StarShape,
+     Snowflake, XmasTree, Rainbow, Saturn. Ring shows launch two echoes of each shell (`RingEchoes`,
+     `RingEcho`) 120 degrees apart in other styles and colours, so every direction stays busy.
+   - Night sky, drawn in `SkyCycle.shader` behind everything (no fog, never over the skyline):
+     procedural twinkling stars, Orion / Big Dipper / Cassiopeia / Pleiades with faint lines, and
+     shooting stars. `DayCycle.StarLevel` fades them in (globals `_NycStarLevel`); `NightSky` (added by
+     `DayCycle`) uploads the constellations and drives up to 4 meteors (`_NycMeteors`). The fireworks call
+     `NightSky.ShootBehind` so a bright shooting star crosses behind MERRY CHRISTMAS as it pops.
+   - Phones: `GameInput.TouchActive` (`Application.isMobilePlatform`, or `ForceTouch` to test in the
+     editor) switches to `TouchControls`: floating stick on the left, drag-to-look on the right, JUMP,
+     RUN (toggle) and pause buttons, a tappable interact prompt, and a "turn your phone sideways" cover in
+     portrait. No pointer lock on touch (losing it no longer pauses). Phones default to Low quality.
+   - "Made with Unity" splash off (`ProjectSettings.asset`), loader logo hidden in `docs/index.html`.
+   - Web build published (59.5 MB in total; largest file `WebBuild.data.unityweb` 50.3 MB; browser
+     check clean).
 
 The web build in `docs/` matches the Phase 3 code.
 
@@ -140,7 +159,13 @@ fix is to disable the `City_*` probes on WebGL (or switch the game to Low qualit
 
 ### Planned next projects (not started, no spec yet)
 
-- A more realistic player character (Golden Hour gave him an animated rig, but the model is still low-poly).
+- A more realistic player character with a pet corgi (in design, no spec committed yet). Decisions so far:
+  - Player: Microsoft Rocketbox `Business_Male_01` (MIT, github.com/microsoft/Microsoft-Rocketbox),
+    tie recoloured black; the party guests switch to other Rocketbox business men and women.
+  - Corgi: "Welsh Corgi Pembroke" by ofekyovel on Sketchfab (CC-BY-4.0, credit required), downloaded to
+    `Builds/agent/corgi/` (git-ignored; 111k triangles, 8K texture). To be decimated, rigged and animated
+    (idle, walk, run, sit, tail wag) in Blender 5.3 by script. It follows the player everywhere, sits
+    when he stands still, and pops back beside him when it falls far behind.
 
 Each should get its own design spec and implementation plan in `docs/superpowers/` before coding.
 
