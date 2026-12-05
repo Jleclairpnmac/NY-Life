@@ -257,12 +257,24 @@ namespace NycGame.Story
 
             EveningMusic.Instance?.Play(3f);
             Fireworks.Instance?.PlayRing(new Vector3(meridian.x, 0f, meridian.z), showSeconds);
+            // The opening salvo and the messages go off in front of the crane's end pose, so the shot holds them all.
+            if (finale != null)
+            {
+                finale.Settle(3f);
+                Fireworks.Instance?.PlayGrandOpening(finale.endPosition, finale.endLook);
+            }
+            else if (Camera.main != null)
+            {
+                var eye = Camera.main.transform;
+                Fireworks.Instance?.PlayGrandOpening(eye.position, eye.position + eye.forward);
+            }
             yield return new WaitForSeconds(0.8f);
             PartyRoom.Instance?.Cheer(true);
             EveningSounds.Cheer(terraceSpot + Vector3.right * 6f, 4f);
             animator?.Celebrate(true);
 
-            yield return new WaitForSeconds(8f);
+            // Long enough for the salvo, the two messages and their sparkle down (about 13 s after the first launch).
+            yield return new WaitForSeconds(13.5f);
             if (finale != null) finale.End();
             UI.SetLetterbox(false, 1.5f);
             animator?.Celebrate(false);

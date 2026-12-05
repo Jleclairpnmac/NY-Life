@@ -25,16 +25,24 @@ namespace NycGame.Fx
     }
 
     /// <summary>
-    /// Firework shells and bursts for the finale. Seven world-space particle layers are built once in Awake and fed
+    /// Firework shells and bursts for the finale. Eight world-space particle layers are built once in Awake and fed
     /// with <see cref="ParticleSystem.Emit(ParticleSystem.EmitParams, int)"/>; rising shells, delayed sub-bursts and
     /// distance-delayed sounds live in fixed arrays, so a burst allocates nothing. Sizes are in metres for a show
     /// watched from about 450 m away; <see cref="PlayShow"/> scales a farther show up to match.
     /// </summary>
     public class Fireworks : MonoBehaviour
     {
-        public const int Peony = 0, Chrysanthemum = 1, Willow = 2, Ring = 3, Crossette = 4, Palm = 5, Crackle = 6, StyleCount = 7;
+        public const int Peony = 0, Chrysanthemum = 1, Willow = 2, Ring = 3, Crossette = 4, Palm = 5, Crackle = 6,
+            Heart = 7, StarShape = 8, Snowflake = 9, XmasTree = 10, Rainbow = 11, Saturn = 12, StyleCount = 13;
 
-        /// <summary>The show's colours: the house gold, champagne white, rose, deep teal, cyan, violet and crimson.</summary>
+        /// <summary>Shells that burst into one of the <see cref="Messages"/>; outside the random styles.</summary>
+        public const int MerryChristmas = 100, HappyNewYear = 101;
+        public static readonly string[] Messages = { "MERRY CHRISTMAS", "HAPPY NEW YEAR" };
+
+        /// <summary>
+        /// The show's colours: the house gold, champagne white, rose, deep teal, cyan, violet, crimson,
+        /// emerald, tangerine, magenta and ice blue.
+        /// </summary>
         public static readonly Color[] ShowColors =
         {
             new Color(0.86f, 0.69f, 0.38f),
@@ -44,11 +52,18 @@ namespace NycGame.Fx
             new Color(0.32f, 0.78f, 1f),
             new Color(0.62f, 0.4f, 1f),
             new Color(0.92f, 0.12f, 0.2f),
+            new Color(0.12f, 0.9f, 0.32f),
+            new Color(1f, 0.5f, 0.1f),
+            new Color(1f, 0.22f, 0.85f),
+            new Color(0.7f, 0.9f, 1f),
         };
 
-        static readonly float[] ColorWeights = { 3f, 2f, 1.5f, 1.5f, 1f, 1.5f, 1f };
-        static readonly int[] OpeningStyles = { Peony, Ring, Chrysanthemum, Willow };
-        static readonly int[] BuildStyles = { Peony, Chrysanthemum, Ring, Crossette, Palm, Willow, Peony };
+        static readonly float[] ColorWeights = { 2.5f, 2f, 1.5f, 1.2f, 1.2f, 1.5f, 1.5f, 1.5f, 1.2f, 1.2f, 1f };
+        static readonly int[] OpeningStyles = { Peony, Ring, Chrysanthemum, Willow, Heart, StarShape, Rainbow, Snowflake };
+        static readonly int[] BuildStyles =
+            { Peony, Chrysanthemum, Ring, Crossette, Palm, Willow, Rainbow, Saturn, Heart, StarShape, Snowflake, XmasTree };
+        static readonly Color TreeGreen = new Color(0.1f, 0.9f, 0.3f);
+        static readonly Color HollyRed = new Color(0.95f, 0.1f, 0.15f);
         static readonly Color WillowGold = new Color(1f, 0.7f, 0.34f);
         static readonly Color SparkGold = new Color(1f, 0.74f, 0.42f);
 
@@ -69,17 +84,24 @@ namespace NycGame.Fx
         public const float RingInner = 250f, RingOuter = 400f, RingHeight = 230f;
         // Radians per second the ring show's heading turns, so every side keeps getting shells.
         const float RingSpin = 0.9f;
+        /// <summary>Extra copies of each ring shell, spaced evenly around the tower in other styles and colours.</summary>
+        public const int RingEchoes = 2;
 
-        enum Layer { Shell, Spark, Star, Streak, Willow, Glitter, Flash }
+        enum Layer { Shell, Spark, Star, Streak, Willow, Glitter, Flash, Letter }
 
         // Per layer: gravity (m/s^2) and linear drag (1/s). A star launched at speed v coasts out to v / drag metres,
-        // so bursts set v = radius * drag. Sub-bursts predict positions with the same numbers.
-        static readonly float[] LayerGravity = { ShellGravity, 9f, 4f, 5f, 11f, 4f, 0f };
-        static readonly float[] LayerDrag = { 0f, 2.2f, 1.6f, 1.3f, 1f, 1.9f, 0f };
-        // Caps add up to about 7.9k live particles, the WebGL budget at the finale peak.
-        static readonly int[] LayerCapacity = { 64, 900, 2200, 1500, 1200, 2000, 48 };
+        // so bursts set v = radius * drag. Sub-bursts predict positions with the same numbers. Letters float without
+        // gravity so the words hold their shape until they sparkle down.
+        static readonly float[] LayerGravity = { ShellGravity, 9f, 4f, 5f, 11f, 4f, 0f, 0f };
+        static readonly float[] LayerDrag = { 0f, 2.2f, 1.6f, 1.3f, 1f, 1.9f, 0f, 3f };
+        // Caps add up to about 16k live particles, the WebGL budget with ring echoes at the finale peak.
+        static readonly int[] LayerCapacity = { 128, 1200, 4200, 2600, 2600, 4000, 64, 900 };
         // HDR gain applied through _BaseColor so the stars clear the bloom threshold of 1.1.
-        static readonly float[] LayerGain = { 2.6f, 2.4f, 4.2f, 3.4f, 2.8f, 6f, 1.6f };
+        static readonly float[] LayerGain = { 2.6f, 2.4f, 4.2f, 3.4f, 2.8f, 6f, 1.6f, 4.6f };
+
+        /// <summary>Grid spacing of the message letters in metres (at the design distance) and how long they hold.</summary>
+        public const float LetterPitch = 5f, TextHold = 3f;
+        const float LetterSize = 4f;
 
         const byte SubCross = 0, SubTip = 1;
         const byte SoundBoom = 0, SoundWhoosh = 1, SoundCrackle = 2;
@@ -107,6 +129,14 @@ namespace NycGame.Fx
             public byte kind;
         }
 
+        /// <summary>A message in the sky, due to dissolve into falling sparkles.</summary>
+        struct TextFall
+        {
+            public Vector3 at, right;
+            public float due, pitch;
+            public int message;
+        }
+
         [SerializeField] Material starMaterial;
         [SerializeField] Material trailMaterial;
         [Tooltip("World height the shells launch from (barges on the river).")]
@@ -116,12 +146,18 @@ namespace NycGame.Fx
         [SerializeField, Range(0.2f, 3f)] float brightness = 1f;
         [SerializeField] int seed = 1931;
 
-        readonly ParticleSystem[] layers = new ParticleSystem[7];
+        readonly ParticleSystem[] layers = new ParticleSystem[LayerCapacity.Length];
         readonly ParticleSystem.Particle[] dragBuffer = new ParticleSystem.Particle[Mathf.Max(LayerCapacity)];
-        readonly Flight[] flights = new Flight[48];
-        readonly SubBurst[] subs = new SubBurst[384];
+        readonly Flight[] flights = new Flight[96];
+        readonly SubBurst[] subs = new SubBurst[768];
         readonly DelayedSound[] sounds = new DelayedSound[96];
-        int flightCount, subCount, soundCount;
+        readonly TextFall[] falls = new TextFall[4];
+        int flightCount, subCount, soundCount, fallCount;
+
+        List<ShowEvent> overlay;
+        int overlayIndex;
+        float overlayClock;
+        Vector3 overlayCenter, overlayRight, overlayForward;
         ParticleSystem.EmitParams emit;
         System.Random rng;
 
@@ -131,6 +167,8 @@ namespace NycGame.Fx
         bool showRunning;
         Vector3 showCenter, showRight, showForward;
         Vector3[] ringPoints;
+        Vector3 ringAxis;
+        float ringCurtain;
         float reach = 1f;
 
         float flash, lingerUntil;
@@ -141,7 +179,7 @@ namespace NycGame.Fx
         public static Fireworks Instance { get; private set; }
 
         /// <summary>True while a show is scheduled or shells, sub-bursts or burning stars remain.</summary>
-        public bool Playing => showRunning || flightCount > 0 || subCount > 0 || Time.time < lingerUntil;
+        public bool Playing => showRunning || overlay != null || flightCount > 0 || subCount > 0 || fallCount > 0 || Time.time < lingerUntil;
 
         /// <summary>0..1: jumps on each burst and fades in about 0.3 s, for flashing the sky and ambient light.</summary>
         public float Flash => flash;
@@ -196,11 +234,59 @@ namespace NycGame.Fx
         {
             show = Schedule(seed + shows++, seconds);
             ringPoints = RingLayout(show, axis);
+            ringAxis = new Vector3(axis.x, 0f, axis.z);
+            ringCurtain = show.Count > 0 ? show[show.Count - 1].time : 0f;
             float middle = (RingInner + RingOuter) * 0.5f;
             FitToDistance(new Vector2(middle, RingHeight - ViewerPosition().y).magnitude);
             showIndex = 0;
             showClock = 0f;
             showRunning = show.Count > 0;
+        }
+
+        /// <summary>
+        /// Plays <see cref="GrandOpening"/> in front of a camera at <paramref name="eye"/> looking at
+        /// <paramref name="lookAt"/>, <see cref="DesignDistance"/> away, alongside any running show.
+        /// </summary>
+        public void PlayGrandOpening(Vector3 eye, Vector3 lookAt)
+        {
+            var forward = lookAt - eye;
+            forward.y = 0f;
+            overlayForward = forward.sqrMagnitude > 1f ? forward.normalized : Vector3.forward;
+            overlayRight = Vector3.Cross(Vector3.up, overlayForward);
+            overlayCenter = eye + overlayForward * DesignDistance;
+            overlay = GrandOpening();
+            overlayIndex = 0;
+            overlayClock = 0f;
+        }
+
+        /// <summary>
+        /// A salvo of seven shells fanned across the frame, a wave of festive shapes, then the two messages, one
+        /// above the other, with crackle either side. Offsets are from a point level with the camera.
+        /// </summary>
+        public static List<ShowEvent> GrandOpening()
+        {
+            var events = new List<ShowEvent>();
+            int[] salvo = { Peony, Chrysanthemum, Rainbow, Saturn, Rainbow, Chrysanthemum, Peony };
+            int[] colors = { 6, 0, 0, 1, 0, 7, 9 };
+            for (int k = 0; k < salvo.Length; k++)
+                events.Add(new ShowEvent
+                {
+                    time = Mathf.Abs(k - 3) * 0.14f, style = salvo[k], offset = new Vector3((k - 3) * 105f, 30f + (k % 2) * 40f, 0f),
+                    color = colors[k], accent = (colors[k] + 4) % ShowColors.Length, scale = 1.1f,
+                });
+            int[] shapes = { Snowflake, XmasTree, Heart, StarShape };
+            for (int k = 0; k < shapes.Length; k++)
+                events.Add(new ShowEvent
+                {
+                    time = 1.2f + k * 0.18f, style = shapes[k], offset = new Vector3((k - 1.5f) * 170f, 80f + (k % 2) * 15f, 30f),
+                    color = k == 2 ? 6 : 10, accent = 0, scale = 1f,
+                });
+            events.Add(new ShowEvent { time = 3f, style = MerryChristmas, offset = new Vector3(0f, 105f, 0f), color = 6, accent = 7, scale = 1f });
+            events.Add(new ShowEvent { time = 3.3f, style = HappyNewYear, offset = new Vector3(0f, 50f, 0f), color = 0, accent = 1, scale = 1f });
+            events.Add(new ShowEvent { time = 3.6f, style = Crackle, offset = new Vector3(-300f, 80f, 0f), color = 1, accent = 0, scale = 1f });
+            events.Add(new ShowEvent { time = 3.6f, style = Crackle, offset = new Vector3(300f, 80f, 0f), color = 1, accent = 0, scale = 1f });
+            events.Sort((a, b) => a.time.CompareTo(b.time));
+            return events;
         }
 
         /// <summary>
@@ -309,7 +395,7 @@ namespace NycGame.Fx
                     if (when > seconds) break;
                     events.Add(new ShowEvent { time = when, style = style, offset = new Vector3(x, y, R(r, -50f, 50f)), color = color, accent = accent, scale = scale });
                 }
-                t += Mathf.Lerp(2.6f, 1.2f, u) + R(r, 0f, 0.4f);
+                t += Mathf.Lerp(1.9f, 1.2f, u) + R(r, 0f, 0.3f);
             }
 
             // Finale: a wide barrage that keeps accelerating, with the odd mirrored pair.
@@ -324,7 +410,7 @@ namespace NycGame.Fx
                     e.offset.x = -e.offset.x;
                     events.Add(e);
                 }
-                t += Mathf.Lerp(0.36f, 0.16f, u) * R(r, 0.75f, 1.25f);
+                t += Mathf.Lerp(0.32f, 0.14f, u) * R(r, 0.75f, 1.25f);
             }
 
             // Curtain: a row of gold willows with crackle between them.
@@ -358,7 +444,8 @@ namespace NycGame.Fx
         static int FinaleStyle(System.Random r)
         {
             double x = r.NextDouble();
-            return x < 0.22 ? Crackle : x < 0.42 ? Peony : x < 0.6 ? Chrysanthemum : x < 0.74 ? Crossette : x < 0.86 ? Palm : x < 0.95 ? Willow : Ring;
+            return x < 0.18 ? Crackle : x < 0.32 ? Peony : x < 0.46 ? Chrysanthemum : x < 0.56 ? Crossette : x < 0.66 ? Palm
+                : x < 0.74 ? Willow : x < 0.8 ? Ring : x < 0.9 ? Rainbow : Saturn;
         }
 
         /// <summary>Proportional drag, v' = -drag * v, so a star launched at radius * drag coasts out to the radius.</summary>
@@ -388,6 +475,25 @@ namespace NycGame.Fx
                 showClock += dt;
                 while (showIndex < show.Count && show[showIndex].time <= showClock) { LaunchEvent(showIndex, ear); showIndex++; }
                 if (showIndex >= show.Count) showRunning = false;
+            }
+
+            if (overlay != null)
+            {
+                overlayClock += dt;
+                while (overlayIndex < overlay.Count && overlay[overlayIndex].time <= overlayClock)
+                {
+                    var e = overlay[overlayIndex++];
+                    LaunchTo(overlayCenter + overlayRight * e.offset.x + Vector3.up * e.offset.y + overlayForward * e.offset.z, e, 1f, ear);
+                }
+                if (overlayIndex >= overlay.Count) overlay = null;
+            }
+
+            for (int i = fallCount - 1; i >= 0; i--)
+            {
+                if (now < falls[i].due) continue;
+                var fall = falls[i];
+                falls[i] = falls[--fallCount];
+                SparkleDown(fall, ear);
             }
 
             // Iterating backwards keeps swap-removal safe: the element moved into slot i was already visited.
@@ -436,14 +542,35 @@ namespace NycGame.Fx
             var burst = ringPoints != null
                 ? ringPoints[index]
                 : showCenter + (showRight * e.offset.x + Vector3.up * e.offset.y + showForward * e.offset.z) * reach;
-            float drift = 18f * reach;
-            var from = new Vector3(burst.x + Range(-drift, drift), Mathf.Min(launchHeight, burst.y - 40f * reach), burst.z + Range(-drift, drift));
-            Launch(from, burst, e.style, ColorAt(e.color), ColorAt(e.accent), e.scale * reach, ear);
+            LaunchTo(burst, e, reach, ear);
+            if (ringPoints == null || e.time >= ringCurtain) return;
+            for (int k = 1; k <= RingEchoes; k++)
+            {
+                var turn = Quaternion.Euler(0f, k * 360f / (RingEchoes + 1), 0f);
+                LaunchTo(ringAxis + turn * (burst - ringAxis), RingEcho(e, k), reach, ear);
+            }
+        }
+
+        /// <summary>The <paramref name="k"/>th echo of a ring shell: same timing and size, a different style and palette.</summary>
+        public static ShowEvent RingEcho(in ShowEvent e, int k)
+        {
+            var echo = e;
+            echo.style = ((e.style + 4 * k) % StyleCount + StyleCount) % StyleCount;
+            echo.color = e.color + 3 * k;
+            echo.accent = e.accent + 5 * k;
+            return echo;
+        }
+
+        void LaunchTo(Vector3 burst, in ShowEvent e, float size, Vector3 ear)
+        {
+            float drift = 18f * size;
+            var from = new Vector3(burst.x + Range(-drift, drift), Mathf.Min(launchHeight, burst.y - 40f * size), burst.z + Range(-drift, drift));
+            Launch(from, burst, e.style, ColorAt(e.color), ColorAt(e.accent), e.scale * size, ear);
         }
 
         void Launch(Vector3 from, Vector3 burstAt, int style, Color color, Color accent, float scale, Vector3 ear)
         {
-            style = ((style % StyleCount) + StyleCount) % StyleCount;
+            if (style < MerryChristmas) style = ((style % StyleCount) + StyleCount) % StyleCount;
             if (flightCount >= flights.Length)
             {
                 Burst(style, burstAt, color, accent, scale, ear);
@@ -495,6 +622,40 @@ namespace NycGame.Fx
                     radius = 85f * scale;
                     PalmBurst(at, Count(10, d), radius, color, accent, d);
                     break;
+                case Heart:
+                    radius = 62f * scale;
+                    color = Next() < 0.5f ? ShowColors[6] : ShowColors[2];
+                    Outline(at, Count(90, d), radius, color, HeartShape);
+                    Sphere(Layer.Glitter, at, Count(40, d), radius * 0.25f, ShowColors[1], 0.8f, 1.4f, 1.6f, 0.4f);
+                    break;
+                case StarShape:
+                    radius = 66f * scale;
+                    Outline(at, Count(100, d), radius, color, StarOutline);
+                    Sphere(Layer.Star, at, Count(24, d), radius * 0.22f, accent, 1.4f, 1.8f, 2.2f, 0.1f);
+                    break;
+                case Snowflake:
+                    radius = 64f * scale;
+                    SnowflakeBurst(at, d, radius, Color.Lerp(ShowColors[10], Color.white, 0.3f));
+                    break;
+                case XmasTree:
+                    radius = 70f * scale;
+                    XmasTreeBurst(at, d, radius);
+                    break;
+                case Rainbow:
+                    radius = 85f * scale;
+                    RainbowBurst(at, Count(190, d), radius);
+                    break;
+                case Saturn:
+                    radius = 78f * scale;
+                    Sphere(Layer.Star, at, Count(80, d), radius * 0.45f, color, 1.8f, 2.3f, 2.6f, 0.06f);
+                    RingBurst(at, Count(110, d), radius, accent, 38f, 58f);
+                    break;
+                case MerryChristmas:
+                case HappyNewYear:
+                    radius = 90f * scale;
+                    color = style == MerryChristmas ? HollyRed : ShowColors[0];
+                    TextBurst(style - MerryChristmas, at, scale, ear);
+                    break;
                 default:
                     radius = 60f * scale;
                     Sphere(Layer.Glitter, at, Count(280, d), radius, Color.Lerp(ShowColors[1], color, 0.35f), 0.9f, 1.6f, 1.8f, 0.45f);
@@ -527,13 +688,13 @@ namespace NycGame.Fx
         }
 
         /// <summary>A flat ring that faces the camera, tilted a little so it reads as a slightly open ellipse.</summary>
-        void RingBurst(Vector3 at, int count, float radius, Color color)
+        void RingBurst(Vector3 at, int count, float radius, Color color, float tiltMin = 0f, float tiltMax = 22f)
         {
             var normal = ViewerPosition() - at;
             normal = normal.sqrMagnitude > 1f ? normal.normalized : Vector3.forward;
             var u = Vector3.Cross(normal, Vector3.up);
             u = u.sqrMagnitude > 1e-4f ? u.normalized : Vector3.right;
-            normal = Quaternion.AngleAxis(Range(-22f, 22f), u) * normal;
+            normal = Quaternion.AngleAxis(Range(tiltMin, tiltMax) * (Next() < 0.5f ? -1f : 1f), u) * normal;
             var w = Vector3.Cross(normal, u).normalized;
             float speed = radius * LayerDrag[(int)Layer.Star], spin = Next() * 2f * Mathf.PI;
             for (int i = 0; i < count; i++)
@@ -542,6 +703,220 @@ namespace NycGame.Fx
                 var dir = u * Mathf.Cos(a) + w * Mathf.Sin(a);
                 EmitOne(Layer.Star, at, dir * (speed * Range(0.98f, 1.02f)), 2.8f * Range(0.9f, 1.1f), Range(1.8f, 2.3f), color);
             }
+        }
+
+        static readonly float[] BranchAt = { 0.45f, 0.72f }, Sides = { -1f, 1f }, SwagHeights = { 0.45f, 0.05f, -0.32f };
+        static readonly Color[] Baubles = { HollyRed, ShowColors[4], ShowColors[9], ShowColors[1] };
+        static readonly System.Func<float, Vector2> HeartShape = HeartPoint, StarOutline = StarPoint;
+        /// <summary>Screen right and up for a flat burst at <paramref name="at"/> facing the viewer.</summary>
+        void ViewPlane(Vector3 at, out Vector3 right, out Vector3 up)
+        {
+            var toViewer = ViewerPosition() - at;
+            toViewer = toViewer.sqrMagnitude > 1f ? toViewer.normalized : Vector3.back;
+            right = Vector3.Cross(toViewer, Vector3.up);
+            right = right.sqrMagnitude > 1e-4f ? right.normalized : Vector3.right;
+            up = Vector3.Cross(right, toViewer).normalized;
+        }
+
+        /// <summary>Stars that coast out to a flat outline; <paramref name="point"/> maps 0..1 round the outline to a unit shape.</summary>
+        void Outline(Vector3 at, int count, float radius, Color color, System.Func<float, Vector2> point)
+        {
+            ViewPlane(at, out var right, out var up);
+            float drag = LayerDrag[(int)Layer.Star];
+            for (int i = 0; i < count; i++)
+            {
+                var p = point((i + 0.5f) / count);
+                var v = (right * p.x + up * p.y) * (radius * drag) + RandomSphere() * (radius * drag * 0.015f);
+                EmitOne(Layer.Star, at, v, 2.6f * Range(0.9f, 1.1f), Range(2f, 2.5f), color);
+            }
+        }
+
+        public static Vector2 HeartPoint(float t)
+        {
+            float a = t * 2f * Mathf.PI, s = Mathf.Sin(a);
+            return new Vector2(16f * s * s * s, 13f * Mathf.Cos(a) - 5f * Mathf.Cos(2f * a) - 2f * Mathf.Cos(3f * a) - Mathf.Cos(4f * a) + 3f) / 17f;
+        }
+
+        /// <summary>Five-pointed star outline, point up, walked evenly along its ten edges.</summary>
+        public static Vector2 StarPoint(float t)
+        {
+            float edge = t * 10f;
+            int k = Mathf.Min(9, (int)edge);
+            return Vector2.Lerp(StarVertex(k), StarVertex(k + 1), edge - k);
+        }
+
+        static Vector2 StarVertex(int k)
+        {
+            float a = Mathf.PI * 0.5f + k * Mathf.PI / 5f, r = k % 2 == 0 ? 1f : 0.42f;
+            return new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * r;
+        }
+
+        /// <summary>Six arms, each with two pairs of branches, glittering at the tips.</summary>
+        void SnowflakeBurst(Vector3 at, float d, float radius, Color color)
+        {
+            ViewPlane(at, out var right, out var up);
+            float drag = LayerDrag[(int)Layer.Star], spin = Next() * Mathf.PI / 3f;
+            int perArm = Mathf.Max(4, Mathf.RoundToInt(7 * d)), perBranch = Mathf.Max(2, Mathf.RoundToInt(3 * d));
+            void Dot(Vector2 p, float size)
+            {
+                var v = (right * p.x + up * p.y) * (radius * drag);
+                EmitOne(Layer.Star, at, v, size, Range(2f, 2.5f), color);
+            }
+            for (int arm = 0; arm < 6; arm++)
+            {
+                float a = spin + arm * Mathf.PI / 3f;
+                var dir = new Vector2(Mathf.Cos(a), Mathf.Sin(a));
+                for (int i = 1; i <= perArm; i++) Dot(dir * (i / (float)perArm), 2.4f);
+                foreach (float at01 in BranchAt)
+                    foreach (float side in Sides)
+                    {
+                        float b = a + side * 0.9f;
+                        var branch = new Vector2(Mathf.Cos(b), Mathf.Sin(b));
+                        for (int i = 1; i <= perBranch; i++) Dot(dir * at01 + branch * (0.28f * (1f - at01 * 0.4f) * i / perBranch), 2.1f);
+                    }
+                var tip = (right * dir.x + up * dir.y) * (radius * LayerDrag[(int)Layer.Glitter]);
+                EmitOne(Layer.Glitter, at, tip, 2f, Range(1.6f, 2.2f), Color.white);
+            }
+        }
+
+        /// <summary>A green tree outline with garland swags, coloured baubles, a trunk and a gold star on top.</summary>
+        void XmasTreeBurst(Vector3 at, float d, float radius)
+        {
+            ViewPlane(at, out var right, out var up);
+            float drag = LayerDrag[(int)Layer.Star];
+            void Dot(Vector2 p, float size, Color c, float life)
+            {
+                var v = (right * p.x + up * p.y) * (radius * drag);
+                EmitOne(Layer.Star, at, v, size, life, c);
+            }
+            Vector2 apex = new Vector2(0f, 1f), left = new Vector2(-0.7f, -0.55f), rightBase = new Vector2(0.7f, -0.55f);
+            int side = Count(26, d), baseDots = Count(14, d);
+            for (int i = 0; i < side; i++)
+            {
+                float t = (i + 0.5f) / side;
+                Dot(Vector2.Lerp(apex, left, t), 2.5f, TreeGreen, Range(2.2f, 2.6f));
+                Dot(Vector2.Lerp(apex, rightBase, t), 2.5f, TreeGreen, Range(2.2f, 2.6f));
+            }
+            for (int i = 0; i < baseDots; i++) Dot(Vector2.Lerp(left, rightBase, (i + 0.5f) / baseDots), 2.5f, TreeGreen, Range(2.2f, 2.6f));
+            // Garland swags across the tree, sagging between the sides.
+            foreach (float h in SwagHeights)
+            {
+                float half = 0.7f * (1f - h) / 1.55f;
+                int n = Count(9, d);
+                for (int i = 0; i < n; i++)
+                {
+                    float s = (i + 0.5f) / n, x = Mathf.Lerp(-half, half, s);
+                    Dot(new Vector2(x, h - 0.12f * Mathf.Sin(s * Mathf.PI) + 0.05f), 1.8f, ShowColors[0], Range(2f, 2.4f));
+                }
+            }
+            int bauble = Count(12, d);
+            for (int i = 0; i < bauble; i++)
+            {
+                float y = Range(-0.5f, 0.75f), half = 0.7f * (1f - y) / 1.55f * 0.8f;
+                Dot(new Vector2(Range(-half, half), y), 2.8f, Baubles[i % Baubles.Length], Range(1.9f, 2.4f));
+            }
+            for (int i = 0; i < 3; i++) Dot(new Vector2(0f, -0.62f - i * 0.09f), 2.4f, ShowColors[8], Range(2f, 2.4f));
+            for (int k = 0; k < 10; k++) Dot(new Vector2(0f, 1.12f) + StarVertex(k) * 0.14f, 2.6f, ShowColors[0], Range(2.2f, 2.6f));
+            EmitOne(Layer.Glitter, at + up * (radius * 1.12f), Vector3.zero, 3f, 2.2f, Color.white);
+        }
+
+        /// <summary>A peony whose stars run through the rainbow from pole to pole.</summary>
+        void RainbowBurst(Vector3 at, int count, float radius)
+        {
+            float speed = radius * LayerDrag[(int)Layer.Star], spin = Next() * 2f * Mathf.PI, offset = Next();
+            var rotation = RandomRotation();
+            for (int i = 0; i < count; i++)
+            {
+                var v = rotation * Lattice(i, count, spin) * (speed * Range(0.96f, 1.04f));
+                var c = Color.HSVToRGB(Mathf.Repeat(offset + i / (float)count * 0.9f, 1f), 0.85f, 1f);
+                EmitOne(Layer.Star, at, v, 2.7f * Range(0.85f, 1.15f), Range(2f, 2.6f), c);
+            }
+        }
+
+        // ---------------- messages ----------------
+
+        // 5 x 7 capitals, top row first; only the letters the messages use.
+        static readonly Dictionary<char, string[]> Glyphs = new Dictionary<char, string[]>
+        {
+            ['A'] = new[] { "01110", "10001", "10001", "11111", "10001", "10001", "10001" },
+            ['C'] = new[] { "01110", "10001", "10000", "10000", "10000", "10001", "01110" },
+            ['E'] = new[] { "11111", "10000", "10000", "11110", "10000", "10000", "11111" },
+            ['H'] = new[] { "10001", "10001", "10001", "11111", "10001", "10001", "10001" },
+            ['I'] = new[] { "01110", "00100", "00100", "00100", "00100", "00100", "01110" },
+            ['M'] = new[] { "10001", "11011", "10101", "10101", "10001", "10001", "10001" },
+            ['N'] = new[] { "10001", "11001", "10101", "10011", "10001", "10001", "10001" },
+            ['P'] = new[] { "11110", "10001", "10001", "11110", "10000", "10000", "10000" },
+            ['R'] = new[] { "11110", "10001", "10001", "11110", "10100", "10010", "10001" },
+            ['S'] = new[] { "01111", "10000", "10000", "01110", "00001", "00001", "11110" },
+            ['T'] = new[] { "11111", "00100", "00100", "00100", "00100", "00100", "00100" },
+            ['W'] = new[] { "10001", "10001", "10001", "10101", "10101", "10101", "01010" },
+            ['Y'] = new[] { "10001", "10001", "01010", "00100", "00100", "00100", "00100" },
+        };
+
+        // Declared after Glyphs: static fields initialise in order.
+        static readonly List<Vector3>[] MessageDots = { TextDots(Messages[0]), TextDots(Messages[1]) };
+
+        public static bool HasGlyph(char c) => c == ' ' || Glyphs.ContainsKey(c);
+
+        /// <summary>
+        /// The lit dots of <paramref name="text"/> in letter-grid units, centred on the origin (x right, y up);
+        /// z is the index of the letter the dot belongs to, counting letters only.
+        /// </summary>
+        public static List<Vector3> TextDots(string text)
+        {
+            var dots = new List<Vector3>();
+            float width = text.Length * 6f - 1f;
+            int letter = 0;
+            for (int c = 0; c < text.Length; c++)
+            {
+                if (!Glyphs.TryGetValue(text[c], out var rows)) continue;
+                for (int row = 0; row < 7; row++)
+                    for (int col = 0; col < 5; col++)
+                        if (rows[row][col] == '1')
+                            dots.Add(new Vector3(c * 6f + col - (width - 1f) * 0.5f, 3f - row, letter));
+                letter++;
+            }
+            return dots;
+        }
+
+        /// <summary>Christmas letters alternate holly red and green; New Year letters cycle gold, champagne and ice.</summary>
+        static Color LetterColor(int message, int letter)
+        {
+            if (message == 0) return letter % 2 == 0 ? HollyRed : TreeGreen;
+            int k = letter % 3;
+            return k == 0 ? new Color(1f, 0.76f, 0.3f) : k == 1 ? ShowColors[1] : ShowColors[4];
+        }
+
+        /// <summary>The message pops out from the shell into its letters and holds; <see cref="SparkleDown"/> follows.</summary>
+        void TextBurst(int message, Vector3 at, float scale, Vector3 ear)
+        {
+            var right = overlayRight.sqrMagnitude > 0.5f ? overlayRight : Vector3.Cross(Vector3.up, at - ViewerPosition());
+            right = right.sqrMagnitude > 1e-4f ? right.normalized : Vector3.right;
+            float pitch = LetterPitch * scale, drag = LayerDrag[(int)Layer.Letter];
+            foreach (var dot in MessageDots[message])
+            {
+                var offset = right * (dot.x * pitch) + Vector3.up * (dot.y * pitch);
+                EmitOne(Layer.Letter, at, offset * drag, LetterSize * Range(0.9f, 1.1f), TextHold + 0.7f, LetterColor(message, (int)dot.z));
+            }
+            Sphere(Layer.Glitter, at, Count(120, Density), 60f * scale, ShowColors[1], 0.7f, 1.2f, 1.6f, 0.5f);
+            if (fallCount < falls.Length)
+                falls[fallCount++] = new TextFall { at = at, right = right, pitch = pitch, message = message, due = Time.time + TextHold };
+            QueueSound(SoundCrackle, at, 0.4f, ear);
+        }
+
+        /// <summary>Each letter dot drips gold and twinkles as the words fade, so the message sparkles down the sky.</summary>
+        void SparkleDown(in TextFall fall, Vector3 ear)
+        {
+            float d = Density;
+            foreach (var dot in MessageDots[fall.message])
+            {
+                var p = fall.at + fall.right * (dot.x * fall.pitch) + Vector3.up * (dot.y * fall.pitch);
+                var c = LetterColor(fall.message, (int)dot.z);
+                EmitOne(Layer.Willow, p, Vector3.down * Range(1f, 4f) + RandomSphere() * 1.5f, 2.6f, Range(3f, 4.5f), Color.Lerp(c, WillowGold, 0.35f));
+                EmitOne(Layer.Glitter, p, Vector3.down * Range(0.5f, 2f) + RandomSphere() * 3f, 2.4f, Range(2f, 3.4f), Color.Lerp(c, Color.white, 0.5f));
+                if (Next() < d) EmitOne(Layer.Glitter, p, Vector3.down * Range(2f, 5f) + RandomSphere() * 2f, 2f, Range(2.5f, 4f), Color.Lerp(WillowGold, Color.white, 0.4f));
+            }
+            QueueSound(SoundCrackle, fall.at, 0f, ear);
         }
 
         /// <summary>Streaking stars that each split into a cross of four, with a crackle of glitter at the split.</summary>
@@ -775,6 +1150,8 @@ namespace NycGame.Fx
                 // Strobing; random lifetimes put every glitter star out of phase.
                 case Layer.Glitter: return Ramp(Color.white, (0f, 1f), (0.14f, 0.12f), (0.28f, 1f), (0.42f, 0.1f), (0.56f, 1f), (0.7f, 0.12f), (0.84f, 0.8f), (1f, 0f));
                 case Layer.Flash: return Ramp(Color.white, (0f, 1f), (0.2f, 0.55f), (1f, 0f));
+                // Letters burn steady with a soft shimmer, then fade as they sparkle down.
+                case Layer.Letter: return Ramp(Color.white, (0f, 1f), (0.4f, 0.85f), (0.55f, 1f), (0.8f, 0.9f), (1f, 0f));
                 default: return Ramp(Color.white, (0f, 1f), (1f, 1f));
             }
         }
@@ -798,6 +1175,7 @@ namespace NycGame.Fx
                 case Layer.Willow: return new AnimationCurve(new Keyframe(0f, 1.3f), new Keyframe(0.15f, 1f), new Keyframe(1f, 0.45f));
                 case Layer.Glitter: return AnimationCurve.Linear(0f, 1f, 1f, 0.5f);
                 case Layer.Flash: return new AnimationCurve(new Keyframe(0f, 0.5f), new Keyframe(0.25f, 1f), new Keyframe(1f, 1.1f));
+                case Layer.Letter: return new AnimationCurve(new Keyframe(0f, 1.8f), new Keyframe(0.1f, 1f), new Keyframe(0.8f, 1f), new Keyframe(1f, 0.4f));
                 default: return AnimationCurve.Linear(0f, 1f, 1f, 1f);
             }
         }

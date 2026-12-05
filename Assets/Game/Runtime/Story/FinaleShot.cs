@@ -21,8 +21,8 @@ namespace NycGame.Story
         public float craneSeconds = 24f, blendBackSeconds = 2.2f;
 
         CinemachineCamera cam;
-        float t;
-        bool running;
+        float t, settleFrom, settleT, settleSeconds;
+        bool running, settling;
 
         void Awake()
         {
@@ -37,6 +37,7 @@ namespace NycGame.Story
             if (brain != null) brain.DefaultBlend = new CinemachineBlendDefinition(CinemachineBlendDefinition.Styles.Cut, 0f);
             t = 0f;
             running = true;
+            settling = false;
             Place(0f);
             cam.enabled = true;
         }
@@ -49,11 +50,26 @@ namespace NycGame.Story
             running = false;
         }
 
+        /// <summary>Finishes the crane in <paramref name="seconds"/> from wherever it is, then holds the end pose for the show.</summary>
+        public void Settle(float seconds)
+        {
+            settleFrom = Mathf.Clamp01(t / craneSeconds);
+            settleT = 0f;
+            settleSeconds = Mathf.Max(0.01f, seconds);
+            settling = true;
+        }
+
         void LateUpdate()
         {
             if (!running) return;
             t += Time.deltaTime;
-            Place(Mathf.Clamp01(t / craneSeconds));
+            if (!settling)
+            {
+                Place(Mathf.Clamp01(t / craneSeconds));
+                return;
+            }
+            settleT += Time.deltaTime;
+            Place(Mathf.Lerp(settleFrom, 1f, Mathf.SmoothStep(0f, 1f, settleT / settleSeconds)));
         }
 
         void Place(float k)

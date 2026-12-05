@@ -40,9 +40,9 @@ namespace NycGame.Tests
             }
         }
 
-        [TestCase(30f, 64, 3289.7554867863655)]
-        [TestCase(45f, 98, 5978.5554515123367)]
-        [TestCase(33.75f, 73, 4003.5561164915562)]
+        [TestCase(30f, 73, 4136.38333645463)]
+        [TestCase(45f, 109, 7023.7056421637535)]
+        [TestCase(33.75f, 81, 3877.4607871174812)]
         public void Schedule_ShortShowsAreUnchanged(float seconds, int count, double fingerprint)
         {
             var events = Fireworks.Schedule(3, seconds);
@@ -104,9 +104,90 @@ namespace NycGame.Tests
         }
 
         [Test]
+        public void Ring_EchoesKeepTimingButChangeStyleAndColour()
+        {
+            foreach (var e in Fireworks.Schedule(5, 120f))
+            {
+                for (int k = 1; k <= Fireworks.RingEchoes; k++)
+                {
+                    var echo = Fireworks.RingEcho(e, k);
+                    Assert.AreEqual(e.time, echo.time);
+                    Assert.AreEqual(e.scale, echo.scale);
+                    Assert.That(echo.style, Is.InRange(0, Fireworks.StyleCount - 1));
+                    Assert.AreNotEqual(e.style % Fireworks.StyleCount, echo.style);
+                    Assert.AreNotEqual(e.color, echo.color);
+                }
+            }
+        }
+
+        [Test]
         public void Ring_IsEmptyForAnEmptyShow()
         {
             Assert.IsEmpty(Fireworks.RingLayout(new List<ShowEvent>(), Vector3.zero));
+        }
+
+        [Test]
+        public void Messages_EveryLetterHasAGlyph()
+        {
+            foreach (var message in Fireworks.Messages)
+                foreach (char c in message)
+                    Assert.IsTrue(Fireworks.HasGlyph(c), $"'{c}' in {message}");
+        }
+
+        [Test]
+        public void Messages_AreCentredAndFitTheFinaleFrame()
+        {
+            // The finale camera has a 52 degree vertical field at 16:9; the messages burst DesignDistance (450 m) away.
+            float halfWidth = 450f * Mathf.Tan(26f * Mathf.Deg2Rad) * 16f / 9f;
+            foreach (var message in Fireworks.Messages)
+            {
+                var dots = Fireworks.TextDots(message);
+                Assert.Greater(dots.Count, message.Replace(" ", "").Length * 8, $"{message} has its letters");
+                float minX = float.MaxValue, maxX = float.MinValue, minY = float.MaxValue, maxY = float.MinValue;
+                foreach (var d in dots)
+                {
+                    minX = Mathf.Min(minX, d.x); maxX = Mathf.Max(maxX, d.x);
+                    minY = Mathf.Min(minY, d.y); maxY = Mathf.Max(maxY, d.y);
+                }
+                Assert.AreEqual(0f, minX + maxX, 1e-3f, $"{message} is centred");
+                Assert.AreEqual(6f, maxY - minY, 1e-3f, "seven rows");
+                Assert.Less(maxX * Fireworks.LetterPitch, halfWidth * 0.75f, $"{message} fits the frame with margin");
+            }
+        }
+
+        [Test]
+        public void GrandOpening_FiresSevenShellsAcrossTheFrameBeforeTheMessages()
+        {
+            var events = Fireworks.GrandOpening();
+            float merry = -1f, happy = -1f;
+            int salvo = 0;
+            foreach (var e in events)
+            {
+                if (e.style == Fireworks.MerryChristmas) merry = e.time;
+                else if (e.style == Fireworks.HappyNewYear) happy = e.time;
+                else if (e.time < 1f) salvo++;
+            }
+            Assert.GreaterOrEqual(salvo, 7, "the opening salvo");
+            Assert.Greater(merry, 1f);
+            Assert.Greater(happy, 1f);
+
+            float halfWidth = 450f * Mathf.Tan(26f * Mathf.Deg2Rad) * 16f / 9f, halfHeight = 450f * Mathf.Tan(26f * Mathf.Deg2Rad) * 0.8f;
+            foreach (var e in events)
+            {
+                Assert.Less(Mathf.Abs(e.offset.x), halfWidth - 60f, "burst centre well inside the frame");
+                Assert.That(e.offset.y, Is.InRange(0f, halfHeight - 50f), "above the skyline and below the letterbox");
+            }
+        }
+
+        [Test]
+        public void Shapes_StayInsideTheirRadius()
+        {
+            for (int i = 0; i < 200; i++)
+            {
+                float t = i / 200f;
+                Assert.LessOrEqual(Fireworks.HeartPoint(t).magnitude, 1.2f);
+                Assert.LessOrEqual(Fireworks.StarPoint(t).magnitude, 1.0001f);
+            }
         }
 
         [Test]
