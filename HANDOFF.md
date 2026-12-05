@@ -85,8 +85,11 @@ Four design specs live in `docs/superpowers/specs/`, and the first three have im
        C: plain flat top) instead of ten stacked boxes; world rebuilt and committed.
      - Web player rebuilt and published in `docs/Build` (`totalSizeBytes` 110,988,767; browser check
        clean). Merged to `main`.
-   - **Phase 1, penthouse** in zones (`2026-12-05-luxury-city-phase-1.md`): plan written, code not
-     started. Next: create branch `luxury-phase-1` from `main` and carry out the plan's Task 1 onward.
+   - **Phase 1, penthouse** in zones (`2026-12-05-luxury-city-phase-1.md`), branch `luxury-phase-1`:
+     - Done and committed (178 tests pass): Task 1 Art Deco materials, Task 2 CC0 models (see the
+       "Done differently" note in the plan), Task 3 `DecoPieces`, Task 4 `FireBowl`, Task 5 `PenthousePlan`.
+     - Next: Task 6 (shell finishes and the `PenthouseBuilder` rewrite), then Task 7 (rebuild, captures,
+       web build, publish).
    - **Phase 2, shops**: all eight shops made upscale (not started).
    - **Phase 3, streets**: trees, sidewalk furniture, storefront dressing, an Art Deco plaza, holiday
      decor (`DecorPlanner` / `DecorBuilder`) (not started).
