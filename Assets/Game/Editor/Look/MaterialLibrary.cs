@@ -30,6 +30,9 @@ namespace NycGame.EditorTools
         FarFacade, AviationLight,
         // Night-only floodlit stone and matte distant crowns
         FarSlate, FarCopper, LimestoneFlood,
+        // Art Deco kit
+        MarbleBlack, MarbleWhite, MarbleChecker, Brass, Lacquer, VelvetEmerald, VelvetWine, SmokedMirror,
+        WalnutPanel, WalnutParquet, DecoFan, DecoRug, GlassShelfLight, CrystalGlow, LanternGlow, LampShade, Boxwood, BottleGlass,
     }
 
     /// <summary>
@@ -233,6 +236,37 @@ namespace NycGame.EditorTools
                     m.SetColor("_LitColor", p.windowGlow * 0.9f);
                     break;
                 case Mat.AviationLight: m = new Material(Shader.Find("NycGame/AviationLight")); break;
+                case Mat.MarbleBlack: m = Tiled(ProceduralTextures.Marble("marble_black", ProceduralTextures.BlackStone, ProceduralTextures.BlackVein, 0.85f, 11), 1.2f, 1.2f); break;
+                case Mat.MarbleWhite: m = Tiled(ProceduralTextures.Marble("marble_white", ProceduralTextures.WhiteStone, ProceduralTextures.WhiteVein, 0.8f, 23), 1.2f, 1.2f); break;
+                case Mat.MarbleChecker: m = Tiled(ProceduralTextures.MarbleChecker(), 1.2f, 1.2f); break;
+                case Mat.WalnutPanel: m = Tiled(ProceduralTextures.WalnutPanel(), 1.2f, 2.4f); break;
+                case Mat.WalnutParquet: m = Pbr("herringbone_parquet", new Color(0.62f, 0.45f, 0.33f)); break;
+                case Mat.DecoFan: m = AlbedoSmooth(ProceduralTextures.DecoFan(), Color.white, 0.7f); break;
+                case Mat.DecoRug: m = AlbedoSmooth(ProceduralTextures.DecoRug(), Color.white, 0f); break;
+                case Mat.Brass: m = Solid(new Color(0.78f, 0.6f, 0.3f), 0.8f, 1f); break;
+                case Mat.Lacquer: m = Solid(new Color(0.015f, 0.015f, 0.017f), 0.9f); break;
+                case Mat.VelvetEmerald: m = Solid(new Color(0.04f, 0.2f, 0.13f), 0.25f); break;
+                case Mat.VelvetWine: m = Solid(new Color(0.28f, 0.03f, 0.07f), 0.25f); break;
+                case Mat.SmokedMirror: m = Solid(new Color(0.22f, 0.22f, 0.23f), 0.95f, 1f); break;
+                case Mat.Boxwood: m = Solid(new Color(0.1f, 0.22f, 0.08f), 0.15f); break;
+                case Mat.BottleGlass: m = Solid(new Color(0.06f, 0.16f, 0.08f), 0.92f); break;
+                case Mat.GlassShelfLight:
+                    m = Solid(new Color(1f, 0.93f, 0.8f), 0.9f);
+                    m.SetColor("_EmissionColor", new Color(1f, 0.8f, 0.55f) * 1.2f);
+                    break;
+                case Mat.CrystalGlow:
+                    m = Solid(new Color(1f, 0.97f, 0.92f), 0.95f);
+                    m.SetColor("_EmissionColor", new Color(1f, 0.88f, 0.7f) * 2f);
+                    break;
+                case Mat.LanternGlow:
+                    m = Solid(new Color(1f, 0.85f, 0.6f), 0.6f);
+                    m.SetColor("_EmissionColor", new Color(1f, 0.75f, 0.45f) * 2.2f);
+                    break;
+                case Mat.LampShade:
+                    m = Solid(new Color(0.95f, 0.9f, 0.8f), 0.2f);
+                    m.SetColor("_EmissionColor", new Color(1f, 0.82f, 0.6f) * 0.8f);
+                    m.SetFloat("_Cull", 0f);
+                    break;
                 default: m = Solid(Color.magenta, 0.5f); break;
             }
 
@@ -293,6 +327,14 @@ namespace NycGame.EditorTools
             return m;
         }
 
+        /// <summary><see cref="AlbedoSmooth"/> repeated every <paramref name="width"/> by <paramref name="height"/> metres on metric UVs.</summary>
+        static Material Tiled(Texture2D tex, float width, float height)
+        {
+            var m = AlbedoSmooth(tex, Color.white, 0f);
+            m.SetTextureScale("_BaseMap", new Vector2(1f / width, 1f / height));
+            return m;
+        }
+
         static void Emit(Material m, Texture2D map, Color color, float intensity)
         {
             m.SetTexture("_EmissionMap", map);
@@ -319,7 +361,6 @@ namespace NycGame.EditorTools
             return m;
         }
 
-        /// <summary>Lets URP's own inspector logic set keywords, blend state and render queue.</summary>
         /// <summary>
         /// Sets URP keywords. URP keeps _EMISSION only for materials flagged realtime or baked emissive
         /// (it recomputes this on every import), and a new material is flagged EmissiveIsBlack, so glowing

@@ -171,5 +171,129 @@ namespace NycGame.EditorTools
             emission = TextureTools.Save(emit, s, s, $"{Folder}/{name}_e.png", TextureTools.Kind.Color, 512, 256);
             return tex;
         }
+
+        public static readonly Color BlackStone = new Color(0.05f, 0.05f, 0.055f), BlackVein = new Color(0.8f, 0.8f, 0.78f);
+        public static readonly Color WhiteStone = new Color(0.9f, 0.89f, 0.86f), WhiteVein = new Color(0.45f, 0.45f, 0.47f);
+
+        /// <summary>Polished marble slab: base colour with soft clouding, thin veins and a grout line at the edges; smoothness in alpha.</summary>
+        public static Texture2D Marble(string name, Color stone, Color vein, float smoothness, int seed)
+        {
+            const int s = 512;
+            var color = new Color[s * s];
+            for (int y = 0; y < s; y++)
+            for (int x = 0; x < s; x++)
+                color[y * s + x] = MarblePixel(x, y, s, stone, vein, smoothness, seed);
+            return TextureTools.Save(color, s, s, $"{Folder}/{name}.png", TextureTools.Kind.Color, 512, 512);
+        }
+
+        /// <summary>Black and white marble checkerboard: one texture is 2 x 2 tiles (1.2 m at metric UVs).</summary>
+        public static Texture2D MarbleChecker()
+        {
+            const int s = 512, half = s / 2;
+            var color = new Color[s * s];
+            for (int y = 0; y < s; y++)
+            for (int x = 0; x < s; x++)
+            {
+                bool dark = (x < half) == (y < half);
+                color[y * s + x] = dark
+                    ? MarblePixel(x % half, y % half, half, BlackStone, BlackVein, 0.85f, 11 + x / half)
+                    : MarblePixel(x % half, y % half, half, WhiteStone, WhiteVein, 0.8f, 23 + y / half);
+            }
+            return TextureTools.Save(color, s, s, $"{Folder}/marble_checker.png", TextureTools.Kind.Color, 512, 512);
+        }
+
+        static Color MarblePixel(int x, int y, int s, Color stone, Color vein, float smoothness, int seed)
+        {
+            float u = (x + 0.5f) / s, v = (y + 0.5f) / s;
+            float warp = Fbm(u * 3f + seed, v * 3f) * 4f;
+            float line = Mathf.Abs(Mathf.Sin((u * 2.5f + v * 1.5f + warp) * Mathf.PI));
+            float veins = Mathf.Pow(1f - line, 18f);
+            float cloud = (Fbm(u * 6f, v * 6f + seed) - 0.5f) * 0.12f;
+            var c = Color.Lerp(stone + new Color(cloud, cloud, cloud), vein, veins * 0.85f);
+            bool grout = Mathf.Min(Mathf.Min(u, 1f - u), Mathf.Min(v, 1f - v)) < 0.004f;
+            if (grout) c *= 0.6f;
+            c.a = grout ? 0.3f : smoothness;
+            return c;
+        }
+
+        static float Fbm(float x, float y)
+        {
+            float sum = 0f, amp = 0.5f, freq = 1f;
+            for (int i = 0; i < 4; i++) { sum += Mathf.PerlinNoise(x * freq, y * freq) * amp; amp *= 0.5f; freq *= 2f; }
+            return sum;
+        }
+
+        /// <summary>Walnut panelling 1.2 m wide by 2.4 m tall: four vertical boards with grain and a dado moulding at 0.9 m.</summary>
+        public static Texture2D WalnutPanel()
+        {
+            const int w = 256, h = 512;
+            var walnut = new Color(0.27f, 0.16f, 0.1f);
+            var color = new Color[w * h];
+            for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                float u = (x + 0.5f) / w, v = (y + 0.5f) / h;
+                int board = Mathf.FloorToInt(u * 4f);
+                float bu = u * 4f - board;
+                float grain = Mathf.PerlinNoise(bu * 3f + board * 7.3f, v * 40f) * 0.5f + Mathf.PerlinNoise(bu * 20f + board, v * 4f) * 0.5f;
+                bool seam = bu < 0.015f || bu > 0.985f;
+                bool moulding = Mathf.Abs(v - 0.375f) < 0.01f;
+                var c = walnut * (0.8f + grain * 0.4f);
+                if (seam) c = walnut * 0.45f;
+                if (moulding) c = walnut * 1.35f;
+                c.a = seam ? 0.2f : 0.55f;
+                color[y * w + x] = c;
+            }
+            return TextureTools.Save(color, w, h, $"{Folder}/walnut_panel.png", TextureTools.Kind.Color, 512, 512);
+        }
+
+        /// <summary>Gold Art Deco sunburst fan on black, centred on the bottom edge, with a gold border.</summary>
+        public static Texture2D DecoFan()
+        {
+            const int w = 512, h = 256;
+            var gold = new Color(0.83f, 0.66f, 0.32f, 0.85f);
+            var black = new Color(0.02f, 0.02f, 0.02f, 0.9f);
+            var color = new Color[w * h];
+            for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                float px = (x + 0.5f) / w * 2f - 1f, py = (y + 0.5f) / h;
+                float r = Mathf.Sqrt(px * px + py * py), a = Mathf.Atan2(py, px) / Mathf.PI;
+                bool ray = Mathf.Repeat(a * 24f, 1f) < 0.18f && r > 0.18f && r < 0.92f;
+                bool arc = Mathf.Abs(r - 0.18f) < 0.012f || Mathf.Abs(r - 0.55f) < 0.008f || Mathf.Abs(r - 0.92f) < 0.012f;
+                bool border = x < 6 || x >= w - 6 || y < 6 || y >= h - 6;
+                color[y * w + x] = ray || arc || border ? gold : black;
+            }
+            return TextureTools.Save(color, w, h, $"{Folder}/deco_fan.png", TextureTools.Kind.Color, 512, 512);
+        }
+
+        /// <summary>Deco rug: navy field with stepped gold diamonds and a gold-and-cream border; matte.</summary>
+        public static Texture2D DecoRug()
+        {
+            const int s = 512;
+            var field = new Color(0.04f, 0.09f, 0.12f, 0.08f);
+            var gold = new Color(0.72f, 0.56f, 0.28f, 0.1f);
+            var cream = new Color(0.86f, 0.8f, 0.68f, 0.08f);
+            var color = new Color[s * s];
+            for (int y = 0; y < s; y++)
+            for (int x = 0; x < s; x++)
+            {
+                float u = (x + 0.5f) / s, v = (y + 0.5f) / s;
+                float edge = Mathf.Min(Mathf.Min(u, 1f - u), Mathf.Min(v, 1f - v));
+                Color c;
+                if (edge < 0.04f) c = field;
+                else if (edge < 0.055f) c = gold;
+                else if (edge < 0.09f) c = cream;
+                else if (edge < 0.1f) c = gold;
+                else
+                {
+                    float d = (Mathf.Abs(u - 0.5f) + Mathf.Abs(v - 0.5f)) * 14f;
+                    c = Mathf.Repeat(Mathf.Floor(d), 3f) < 1f ? gold : field;
+                    if (Mathf.Repeat(d, 1f) < 0.08f) c = cream;
+                }
+                color[y * s + x] = c;
+            }
+            return TextureTools.Save(color, s, s, $"{Folder}/deco_rug.png", TextureTools.Kind.Color, 512, 512);
+        }
     }
 }
