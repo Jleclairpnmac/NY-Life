@@ -2818,8 +2818,9 @@ MonoBehaviour:
   sunsetSeconds: 300
   exploringMaxDay: 0.55
   lateSetSeconds: 20
-  showSeconds: 45
-  showRepeatSeconds: 90
+  showSeconds: 240
+  sunriseSeconds: 60
+  douseSeconds: 14
   player: {fileID: 2007164771}
   areaTracker: {fileID: 2007164770}
   opening: {fileID: 379523263}
@@ -2827,7 +2828,6 @@ MonoBehaviour:
   meridian: {x: 415, y: 0, z: 310}
   terraceSpot: {x: 403.4, y: 224, z: 307.2}
   terraceYaw: -90
-  showCenter: {x: -796, y: 262, z: 270}
 --- !u!1001 &65708902
 PrefabInstance:
   m_ObjectHideFlags: 0

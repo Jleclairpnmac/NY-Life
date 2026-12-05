@@ -10,7 +10,7 @@ using UnityEngine.SceneManagement;
 
 namespace NycGame.Story
 {
-    public enum EveningState { Opening, Exploring, Ascending, Finale, Night }
+    public enum EveningState { Opening, Exploring, Ascending, Finale, Night, Morning }
     public enum Outcome { None, OnTime, Late }
     public enum Gift { Flowers, Pizza, Wine }
 
@@ -38,7 +38,7 @@ namespace NycGame.Story
 
     /// <summary>
     /// Owns the run: the opening, the clock and the sun while exploring, gifts, Mara's texts, the
-    /// elevator, the finale on the terrace and the night after. One owner; everything else reacts.
+    /// elevator, the finale on the terrace, the night and the morning after. One owner; everything else reacts.
     /// </summary>
     public class Evening : MonoBehaviour
     {
@@ -50,7 +50,8 @@ namespace NycGame.Story
         public float sunsetSeconds = 300f;
         [Range(0f, 1f)] public float exploringMaxDay = 0.55f;
         public float lateSetSeconds = 20f;
-        public float showSeconds = 45f, showRepeatSeconds = 90f;
+        public float showSeconds = 240f;
+        public float sunriseSeconds = 60f, douseSeconds = 14f;
 
         [Header("Scene")]
         public PlayerController player;
@@ -60,8 +61,6 @@ namespace NycGame.Story
         public Vector3 meridian = new Vector3(415f, 0f, 310f);
         public Vector3 terraceSpot = new Vector3(403.4f, 224f, 307.2f);
         public float terraceYaw = -90f;
-        // 1.2 km west, past the far edge of the city: shells rise from behind the skyline and burst just above the horizon.
-        public Vector3 showCenter = new Vector3(-796f, 262f, 270f);
 
         public EveningState State { get; private set; } = EveningState.Opening;
         public Outcome Outcome { get; private set; }
@@ -73,7 +72,7 @@ namespace NycGame.Story
 
         int gifts;
         bool ignited, lateRunning, finaleStarted, warnedLow, warnedMinute;
-        float arrivalElapsed, nextShow;
+        float arrivalElapsed;
         Transform carried;
         PlayerAnimator animator;
 
@@ -160,16 +159,7 @@ namespace NycGame.Story
                 }
                 if (EveningClock.IsLate(Elapsed, sunsetSeconds) && !lateRunning && !ignited) StartCoroutine(LateSunset());
             }
-
-            if (State == EveningState.Night && Time.time > nextShow && IsUpHigh()
-                && Fireworks.Instance != null && !Fireworks.Instance.Playing)
-            {
-                Fireworks.Instance.PlayShow(showCenter, showSeconds * 0.75f);
-                nextShow = Time.time + showRepeatSeconds;
-            }
         }
-
-        bool IsUpHigh() => areaTracker != null && (areaTracker.Current == Area.Terrace || areaTracker.Current == Area.Penthouse);
 
         void OnArea(Area area)
         {
@@ -266,7 +256,7 @@ namespace NycGame.Story
             }
 
             EveningMusic.Instance?.Play(3f);
-            Fireworks.Instance?.PlayShow(showCenter, showSeconds);
+            Fireworks.Instance?.PlayRing(new Vector3(meridian.x, 0f, meridian.z), showSeconds);
             yield return new WaitForSeconds(0.8f);
             PartyRoom.Instance?.Cheer(true);
             EveningSounds.Cheer(terraceSpot + Vector3.right * 6f, 4f);
@@ -278,18 +268,38 @@ namespace NycGame.Story
             animator?.Celebrate(false);
             UI.Cinematic = false;
             State = EveningState.Night;
-            nextShow = Time.time + showRepeatSeconds;
 
-            // The card waits for the show to end, so it never covers the closing curtain of willows.
+            // The summary waits for the show to end, so it never covers the closing ring of willows.
             yield return new WaitForSeconds(20f);
             while (Fireworks.Instance != null && Fireworks.Instance.Playing) yield return null;
             yield return new WaitForSeconds(2.5f);
             PartyRoom.Instance?.Cheer(false);
-            UI.ShowEndCard(
-                EveningClock.Text(arrivalElapsed, sunsetSeconds),
-                Outcome == Outcome.OnTime ? "Made it for sunset" : "Fashionably late",
-                GiftCount == 3 ? "Brought all 3 gifts" : $"Brought {GiftCount} of 3 gifts",
-                Restart);
+            UI.ShowMessage(SummaryText(EveningClock.Text(arrivalElapsed, sunsetSeconds), Outcome, GiftCount), 8f);
+            StartCoroutine(Morning());
+        }
+
+        // ---------- morning ----------
+
+        /// <summary>The sunset in reverse: the sun climbs back where it set and the city switches off from the horizon in.</summary>
+        IEnumerator Morning()
+        {
+            State = EveningState.Morning;
+            EveningMusic.Instance?.Stop(6f);
+            var day = DayCycle.Instance;
+            float from = day != null ? day.Day : NightDay;
+            bool doused = false;
+            for (float t = 0f; t < sunriseSeconds; t += Time.deltaTime)
+            {
+                float d = Mathf.Lerp(from, 0f, Mathf.SmoothStep(0f, 1f, t / sunriseSeconds));
+                if (day != null) day.Day = d;
+                if (!doused && d < IgniteDay) { doused = true; day?.Douse(douseSeconds); }
+                yield return null;
+            }
+            if (day != null)
+            {
+                day.Day = 0f;
+                if (!doused) day.Douse(0.01f);
+            }
         }
 
         // ---------- gifts ----------
@@ -356,6 +366,10 @@ namespace NycGame.Story
         }
 
         // ---------- helpers ----------
+
+        public static string SummaryText(string time, Outcome outcome, int giftCount) =>
+            $"{time}  ·  {(outcome == Outcome.OnTime ? "Made it for sunset" : "Fashionably late")}  ·  " +
+            (giftCount == 3 ? "Brought all 3 gifts" : $"Brought {giftCount} of 3 gifts");
 
         void Text(string body)
         {

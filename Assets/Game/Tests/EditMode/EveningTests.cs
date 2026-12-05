@@ -17,6 +17,13 @@ namespace NycGame.Tests
         }
 
         [Test]
+        public void SummaryFitsOnOneLine()
+        {
+            Assert.AreEqual("7:49 PM  ·  Made it for sunset  ·  Brought all 3 gifts", Evening.SummaryText("7:49 PM", Outcome.OnTime, 3));
+            Assert.AreEqual("8:02 PM  ·  Fashionably late  ·  Brought 1 of 3 gifts", Evening.SummaryText("8:02 PM", Outcome.Late, 1));
+        }
+
+        [Test]
         public void ClockRollsOverTheHour()
         {
             // 18 minutes after 7:42 is 8:00, reached at twice the sunset time.
