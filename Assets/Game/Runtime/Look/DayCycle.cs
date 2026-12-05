@@ -63,6 +63,8 @@ namespace NycGame.Look
         public const float SunsetDay = 0.6f;
         public const float StartElevation = 7.5f;
         public const float NightElevation = -8f;
+        /// <summary>Extra share of unlit windows the ripple switches on: with FarFacade's 17% base, about a third lit.</summary>
+        public const float NightWindowShare = 0.2f;
 
         public Light sun;
         public Volume volume;
@@ -187,7 +189,7 @@ namespace NycGame.Look
                 windowDim = 1f - Eval(WindowGlowKeys, day),
                 windowBoost = Eval(WindowBoostKeys, day) - 1f,
                 windowShareBefore = Eval(ShareBeforeKeys, day),
-                windowShareAfter = 0.45f,
+                windowShareAfter = NightWindowShare,
                 lampLevel = Eval(LampKeys, day),
                 carLevel = Eval(CarKeys, day),
             };

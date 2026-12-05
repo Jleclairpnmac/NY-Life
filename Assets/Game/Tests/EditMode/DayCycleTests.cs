@@ -31,6 +31,14 @@ namespace NycGame.Tests
         }
 
         [Test]
+        public void AboutAThirdOfWindowsAreLitAtNight()
+        {
+            Assert.AreEqual(DayCycle.NightWindowShare, DayCycle.Sample(0.85f).windowShareAfter, 1e-4f);
+            float farShare = 0.17f + DayCycle.NightWindowShare * (1f - 0.17f);
+            Assert.That(farShare, Is.InRange(0.3f, 0.4f));
+        }
+
+        [Test]
         public void SunSinksSteadilyAndSetsAtPointSix()
         {
             float previous = float.MaxValue;
