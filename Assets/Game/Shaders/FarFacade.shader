@@ -105,11 +105,15 @@ Shader "NycGame/FarFacade"
                 float fade = saturate(max(w.x, w.y) * 2.0 - 0.5);
                 const float coverage = 0.6 * 0.55;
                 mask = lerp(mask, coverage, fade);
-                // At night the faded grid keeps its light in clusters of 3 windows by 4 floors, so a distant
-                // tower reads as dark walls with lit patches instead of an even glow. Same average share.
+                // At night the faded grid keeps its light in sparse specks: square clusters of 2^level cells,
+                // sized to stay 1.5-3 px on screen, few enough that neighbours rarely merge into blocks, so a
+                // distant tower reads as a dark wall with lit windows rather than a glowing one.
                 float night = saturate(_NycLit.y / 0.35);
-                float clusterLit = step(Hash(float3(floor(cell / float2(3.0, 4.0)), building + _Seed + 5.0)), share);
-                float faded = lerp(share, clusterLit, night) * coverage;
+                float level = max(0.0, ceil(log2(1.5 * max(w.x, w.y))));
+                float span = exp2(level);
+                const float speckShare = 0.4, speckGain = 1.6;
+                float speck = step(Hash(float3(floor(cell / span), building + _Seed + level * 17.0)), share * speckShare);
+                float faded = lerp(share, speck * speckGain, night) * coverage;
                 float glow = lerp(lit * mask, faded, fade) * scale;
 
                 half3 wall = input.color.rgb * lighting;

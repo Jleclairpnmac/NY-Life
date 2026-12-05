@@ -285,6 +285,7 @@ namespace NycGame.Story
         {
             State = EveningState.Morning;
             EveningMusic.Instance?.Stop(6f);
+            UI.ShowClock(false); // frozen at the arrival time, which the summary already shows
             var day = DayCycle.Instance;
             float from = day != null ? day.Day : NightDay;
             bool doused = false;
