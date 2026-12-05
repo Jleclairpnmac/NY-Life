@@ -61,6 +61,30 @@ mode). A new material `FarCrown` replaces it in `SkylineRing` only: per building
 (about 0.18 grey) or weathered copper green (about 0.32, 0.45, 0.4), metallic 0, smoothness 0.3,
 chosen by the building hash. The Chrysler Building keeps `StainlessCrown`.
 
+### 2.4 Pencil towers that look stacked
+
+`LandmarkBuilder.Pencil` builds each of the three supertall pencil towers (PencilA 472 m glass,
+PencilB 435 m stone, PencilC 426 m glass) as separate 56 m boxes, each with its own roof cap,
+separated by 4 m recessed steel gaps. From the city each tower reads as about eight buildings
+stacked on top of each other.
+
+- The shaft becomes one continuous mass, so the facade and its window grid run unbroken from
+  street to crown, with no roof faces part-way up.
+- Mechanical floors become thin flush bands (about 1.5 m tall, dark `Steel`, set back at most
+  0.3 m, no roof caps) at irregular realistic spacing, roughly every 12 to 16 storeys, never
+  more than five per tower.
+- Each tower gets its own real-world-inspired silhouette so they stop looking like copies:
+  - **PencilA** (like Central Park Tower): glass shaft with one slim cantilevered step about a
+    third of the way up and a short open crown.
+  - **PencilB** (like 111 West 57th): stone shaft whose south face steps back in a series of thin
+    feathered setbacks over the top quarter, ending in a slender point.
+  - **PencilC** (like 432 Park Avenue): a pure square grid with the open mechanical bands as its
+    only articulation and a flat top.
+- Their crowns keep a soft `CrownLight` glow at night (works once 2.1 is fixed) plus the existing
+  aviation lights.
+- A test checks that no pencil tower has an upward-facing face below 85% of its height except on
+  the deliberate setbacks.
+
 ## 3. The shared Art Deco kit
 
 ### 3.1 Materials
