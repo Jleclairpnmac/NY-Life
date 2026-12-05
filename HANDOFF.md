@@ -4,8 +4,8 @@ Everything needed to pick this project up on a fresh computer with only this Git
 Last updated: 5 December 2026.
 
 > **Where things stand right now:** the Luxury City project is under way. Phases 0 (night-lighting
-> fixes) and 1 (Art Deco penthouse) are done and on `main`. Phase 2 (shops) and the Empire State /
-> pencil tower fixes are being built on `luxury-phase-2`. See section 2, item 6.
+> fixes), 1 (Art Deco penthouse) and 2 (shops, plus the Empire State / pencil tower fixes) are done
+> and on `main`. Phase 3 (streets) is being built on `luxury-phase-3`. See section 2, item 6.
 
 - Repo: https://github.com/clairity253/NY-Life (branch `main`)
 - Playable web build: GitHub Pages serves the `docs/` folder of `main`
@@ -102,11 +102,12 @@ Four design specs live in `docs/superpowers/specs/`, and the first three have im
      tests pass; world rebuilt and checked in play mode by day and night (commits `28ec2f7`, `25fa249`).
      Shops have no reflection probe, so mirrors use `Mat.MirrorSilver` (glossy, not metallic) and walls
      use `Mat.PaintCream` instead of the grimy plaster texture. The bar has a second `BoothLight`.
-     Next: clean web build, budget check, publish to `docs/Build`, merge to `main`.
+     Web build published in `docs/Build` (`totalSizeBytes` 115,929,829, browser check clean); merged to `main`.
    - **Phase 3, streets**: trees, sidewalk furniture, storefront dressing, an Art Deco plaza, holiday
-     decor (`DecorPlanner` / `DecorBuilder`) (not started).
+     decor (`DecorPlanner` / `DecorBuilder`). Plan `2026-12-05-luxury-city-phase-3.md`; code being
+     written on `luxury-phase-3` (not yet compiled or checked).
 
-The web build in `docs/` matches the Phase 1 code.
+The web build in `docs/` matches the Phase 2 code.
 
 Deviations from the Better Buildings plan: tower windows are flat quads in front of the wall rather than
 recessed; no separate cast-iron material; no colour bands on the Empire State crown; shop bays can be as
@@ -283,7 +284,7 @@ computer and is not needed. Opening the site in a normal browser is enough.
 ## 7. Resuming with an AI assistant
 
 Point it at this file and the specs and plans in `docs/superpowers/`. Resume Luxury City from the
-state in section 2, item 6: finish Phase 2 (web build, publish, merge), then write and carry out the plan for Phase 3
-from the spec. After that, the realistic character needs its own spec and plan. Ask it to keep the
+state in section 2, item 6: Phase 2 is shipped; carry out the Phase 3 plan
+(`docs/superpowers/plans/2026-12-05-luxury-city-phase-3.md`). After that, the realistic character needs its own spec and plan. Ask it to keep the
 anonymous identity, keep `docs/index.html` and `docs/TemplateData`, never commit the Editor side
 effects listed in section 5, and push to `main` when each phase ships.
