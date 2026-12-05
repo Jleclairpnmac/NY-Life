@@ -247,7 +247,7 @@ namespace NycGame.EditorTools
             var sky = SkyboxMaterial(azimuth);
             RenderSettings.skybox = sky;
             RenderSettings.ambientMode = AmbientMode.Skybox;
-            RenderSettings.ambientIntensity = 1.4f; // lifts the shaded street so the dark suit reads against the pavement
+            RenderSettings.ambientIntensity = 1.05f;
             RenderSettings.defaultReflectionMode = DefaultReflectionMode.Skybox;
             RenderSettings.reflectionIntensity = 1f;
             return sun;
