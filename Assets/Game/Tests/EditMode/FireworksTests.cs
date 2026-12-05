@@ -38,6 +38,35 @@ namespace NycGame.Tests
             }
         }
 
+        [TestCase(30f, 64, 3289.7554867863655)]
+        [TestCase(45f, 98, 5978.5554515123367)]
+        [TestCase(33.75f, 73, 4003.5561164915562)]
+        public void Schedule_ShortShowsAreUnchanged(float seconds, int count, double fingerprint)
+        {
+            var events = Fireworks.Schedule(3, seconds);
+            double sum = 0;
+            foreach (var e in events) sum += e.time + e.offset.x + e.offset.y + e.offset.z + e.style + e.color;
+            Assert.AreEqual(count, events.Count);
+            Assert.AreEqual(fingerprint, sum, 1e-6);
+        }
+
+        [Test]
+        public void Schedule_LongShowHasAFinaleOfAtMostThirtySeconds()
+        {
+            const float seconds = 240f;
+            var events = Fireworks.Schedule(3, seconds);
+            float curtain = events[events.Count - 1].time;
+            Assert.AreEqual(seconds - 2f, curtain, 1e-3f);
+            int barrage = 0, before = 0;
+            foreach (var e in events)
+            {
+                Assert.That(e.time, Is.InRange(0f, seconds));
+                if (e.time > curtain - 30f && e.time < curtain) barrage++;
+                else if (e.time > curtain - 60f && e.time <= curtain - 30f) before++;
+            }
+            Assert.Greater(barrage, before * 2, "the barrage is the last 30 s only");
+        }
+
         [Test]
         public void Schedule_IsEmptyWithoutTime()
         {

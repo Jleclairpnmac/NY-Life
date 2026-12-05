@@ -214,8 +214,8 @@ namespace NycGame.Fx
             Launch(from, burstAt, style, color, ShowColors[rng.Next(ShowColors.Length)], 1f, ListenerPosition());
 
         /// <summary>
-        /// The show's timeline as a pure function of the seed: singles for the first quarter, volleys of two to four
-        /// shells that come faster until 72%, a barrage to 96%, then the willow curtain. Every launch time lies in
+        /// The show's timeline as a pure function of the seed: singles for the opening (a quarter, at most 40 s),
+        /// volleys of two to four shells that come faster, a barrage (at most 30 s), then the willow curtain. Every launch time lies in
         /// [0, seconds]; the list is sorted by time.
         /// </summary>
         public static List<ShowEvent> Schedule(int seed, float seconds)
@@ -223,7 +223,11 @@ namespace NycGame.Fx
             var events = new List<ShowEvent>();
             if (!(seconds > 0f)) return events;
             var r = new System.Random(seed);
-            float openingEnd = seconds * 0.25f, finaleStart = seconds * 0.72f, curtain = seconds * 0.96f;
+            // Long shows stretch the build only: the opening tops out at 40 s, the barrage at 30 s and the
+            // pause before the curtain at 2 s. Up to 45 s these give exactly the old fractions.
+            float openingEnd = Mathf.Min(seconds * 0.25f, 40f);
+            float curtain = Mathf.Max(seconds * 0.96f, seconds - 2f);
+            float finaleStart = Mathf.Max(seconds * 0.72f, curtain - 30f);
 
             // Opening: one generous shell at a time, near the centre, never the same style twice in a row.
             int last = -1;
