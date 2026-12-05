@@ -297,6 +297,16 @@ git commit -m "Art Deco material kit: marbles, brass, lacquer, velvet, walnut, D
 
 ### Task 2: CC0 models for the penthouse
 
+> **Done differently (5 December 2026), commit `0ee9509`.** The upholstered models are one material
+> each, so swapping in a solid velvet material would also paint the wood. Instead `Spec.tint` bakes a
+> recoloured copy of the diffuse map (`PropLibrary.Recolour`: light, unsaturated fabric becomes the
+> tint, wood stays). Both sofas use `Sofa_01` (1.58 x 0.66 m, 0.8 m tall): emerald and wine;
+> `sofa_02` (dark leather) was dropped. `ArmChairLeather` is `ArmChair_01` tinted cognac.
+> `BarStoolVelvet` was dropped (`bar_chair_round_01` is 14,373 triangles): the bar keeps `Prop.BarStool`.
+> Picture-frame glass parts are skipped (`Spec.keepMaterial`) because `_glass` materials glow.
+> Models named `*_roughness` / `*_metallic` are now found. 164 tests pass. The code below is the
+> original plan; read `PropLibrary.cs` for the real version.
+
 **Files:**
 - Modify: `AgentScripts/download_assets.py`
 - Modify: `Assets/Game/Editor/Look/PropLibrary.cs`
